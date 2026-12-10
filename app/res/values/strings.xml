@@ -152,4 +152,5 @@
     <string name="update_latest">Version %1$s is the latest</string>
     <string name="update_available">Version %1$s is available</string>
     <string name="update_failed">Could not check: %1$s</string>
+    <string name="gpu_reset">Reset GPU fallback</string>
 </resources>

@@ -45,7 +45,7 @@ final class Gpu {
     static List<String> start(Context c, File home) {
         String libs = c.getApplicationInfo().nativeLibraryDir;
         File host = new File(libs, "libgpuhost.so");
-        if (!host.exists() || new File(home, "no-gpu").exists()) return Collections.emptyList();
+        if (GpuWatch.mode() == GpuWatch.Mode.CPU || !host.exists() || new File(home, "no-gpu").exists()) return Collections.emptyList();
         File dir = new File(home, "gpu"), log = new File(home, "gpu-host.log");
         new File(dir, "tmp").mkdirs();
         try {
@@ -67,21 +67,41 @@ final class Gpu {
             // The library keeps its caches (compiled pipelines) under HOME.
             b.environment().put("HOME", dir.getPath());
             b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
-            Process p = b.start();
-            // It listens once it has its device: a moment where there is one.
-            for (int i = 0; i < 150 && p.isAlive(); i++) {
-                if (says(log, "listening on")) {
-                    Log.i(TAG, "the GPU's host is up");
-                    return options(c);
+            while (GpuWatch.mode() != GpuWatch.Mode.CPU) {
+                long boot = GpuWatch.begin();
+                boolean safe = GpuWatch.mode() == GpuWatch.Mode.MALI;
+                if (safe) {
+                    b.environment().put("IDROID_MALI_NULL_DESC_FALLBACK", "1");
+                    b.environment().put("IDROID_MALI_NO_R32F_BLEND", "1");
                 }
-                Thread.sleep(100);
+                Process p = b.start();
+                for (int i = 0; i < 150 && p.isAlive(); i++) {
+                    if (says(log, "listening on")) {
+                        pendingHost = p;
+                        pendingBoot = boot;
+                        List<String> opts = options(c);
+                        if (safe) Collections.addAll(opts, "--guest-env", "CA_DISABLE_LUMA_BOOST=1",
+                                "--guest-env", "CA_DISABLE_BACKDROP_COMPUTE=1");
+                        return opts;
+                    }
+                    Thread.sleep(100);
+                }
+                p.destroyForcibly().waitFor();
+                GpuWatch.failed(boot);
             }
-            p.destroy();
-            Log.w(TAG, "the GPU's host did not start (files/gpu-host.log): drawing on the CPU");
         } catch (IOException | InterruptedException e) {
             Log.w(TAG, "no GPU's host: drawing on the CPU", e);
         }
         return Collections.emptyList();
+    }
+
+    private static Process pendingHost;
+    private static long pendingBoot;
+    static void observe(File home) {
+        if (pendingHost != null) {
+            GpuWatch.observe(pendingHost, new File(home, "gpu-host.log"), new File(home, "ikernel.log"), pendingBoot);
+            pendingHost = null;
+        }
     }
 
     enum Probe { YES, NO_HOST, REFUSED }

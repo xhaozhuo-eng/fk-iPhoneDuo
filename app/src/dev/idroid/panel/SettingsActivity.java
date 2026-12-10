@@ -138,6 +138,7 @@ public final class SettingsActivity extends Activity {
     private void main() {
         title.setText(R.string.settings_title);
         LinearLayout g = group(null);
+        row(g, getString(R.string.gpu_reset), GpuWatch.mode().name(), v -> { GpuWatch.reset(); render(); });
         updateDetail = row(g, getString(R.string.settings_update), getString(R.string.settings_version, version()), v -> checkUpdate());
         if (checking) updateDetail.setText(R.string.update_checking);
         g = group(null);
