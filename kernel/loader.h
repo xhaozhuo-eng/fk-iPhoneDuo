@@ -17,6 +17,8 @@ struct SharedCache {
   uint64_t dynamic_offset = 0, dynamic_size = 0;
 };
 extern SharedCache g_cache;
+// Standalone executable or dylinker text containing pc, when known.
+const char* standalone_image(uint64_t pc);
 
 // (device, inode) -> guest path for the files the kernel opened itself (fsgetpath).
 void register_file(uint64_t dev, uint64_t ino, const char* guest_path);

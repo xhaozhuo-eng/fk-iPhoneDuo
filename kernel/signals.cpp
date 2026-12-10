@@ -666,6 +666,7 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
         }
       }
       if (emulate_sysreg(uc)) return;
+      if (const char* image = loader::standalone_image(pc)) logf("sigill.image=%s", image);
       uint32_t unknown;
       if (read_guest(pc, &unknown, sizeof unknown))
         logf("sigill.unknown word=%#010x pc=%#llx process=%s", unknown,

@@ -31,6 +31,12 @@ SharedCache g_cache;
 
 namespace {
 
+struct ImageText {
+  uint64_t start, size;
+  char path[path::kMax];
+};
+ImageText g_image_text[2]{}; // executable, standalone dyld
+
 struct CacheMapping { uint64_t addr, size, file_off; uint32_t max_prot, init_prot; };
 
 // Pre-parsed shared cache layout captured during the first full map_shared_cache() and
@@ -496,6 +502,7 @@ void map_shared_cache(const char* guest_dir) {
 }
 
 void reset_and_map_shared_cache(const char* guest_dir) {
+  memset(g_image_text, 0, sizeof g_image_text);
   if (g_cache_ready && !vm::ro_cache_dirty() && strcmp(guest_dir, g_cache_dir) == 0) {
     vm::reset_keeping(g_ro_ranges, g_nro_ranges);
     g_nknown = 0;
@@ -561,6 +568,7 @@ static int map_macho(const char* guest_path, uint32_t filetype, Image* out) {
   uint8_t* cmds = static_cast<uint8_t*>(alloca(sizeofcmds));
   if (pread(fd, cmds, sizeofcmds, 32) != static_cast<ssize_t>(sizeofcmds)) { close(fd); return 8; }
   uint64_t mh = 0, entry = 0;
+  uint64_t text_start = 0, text_size = 0;
   const long host_page = sysconf(_SC_PAGESIZE);
   // dyld is linked at 0: slide it to a free range above the executable, as XNU does.
   uint64_t slide = 0, dyld_tramp = 0;
@@ -601,6 +609,10 @@ static int map_macho(const char* guest_path, uint32_t filetype, Image* out) {
           if (r == MAP_FAILED) { close(fd); return darwin::err(errno); }
           if (mapped > filesize) memset(reinterpret_cast<void*>(vmaddr + filesize), 0, mapped - filesize);
           if (initprot & 4) {
+            if (!strcmp(name, "__TEXT")) {
+              text_start = vmaddr;
+              text_size = filesize;
+            }
             rewrite_tpidrro(vmaddr, filesize);
             if (filetype == 7 && dyld_tramp) {
               // Rewrite standalone /usr/lib/dyld's svc #0x80 sites to the adjacent trampoline page.
@@ -644,6 +656,10 @@ static int map_macho(const char* guest_path, uint32_t filetype, Image* out) {
   }
   close(fd);
   if (!mh) return 8;
+  auto& text = g_image_text[filetype == 7 ? 1 : 0];
+  text.start = text_start;
+  text.size = text_size;
+  snprintf(text.path, sizeof text.path, "%s", guest_path);
   out->mh = mh;
   out->entry = entry;
   const uint32_t dev = static_cast<uint32_t>(trap::volume_dev(host));
@@ -651,6 +667,12 @@ static int map_macho(const char* guest_path, uint32_t filetype, Image* out) {
   out->dev = dev;
   out->ino = st.st_ino;
   return 0;
+}
+
+const char* standalone_image(uint64_t pc) {
+  for (const auto& image : g_image_text)
+    if (pc >= image.start && pc - image.start < image.size) return image.path;
+  return nullptr;
 }
 
 int map_executable(const char* guest_path, Image* out) { return map_macho(guest_path, 2, out); }
