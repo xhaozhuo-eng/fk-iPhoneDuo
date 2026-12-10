@@ -255,7 +255,15 @@ func makeDisk(root, ikernel string) error {
 	cmd.Dir = filepath.Dir(root)
 	out, err := cmd.CombinedOutput()
 	os.RemoveAll(scratch)
-	if diskErr := checkDisk(image); err != nil || diskErr != nil {
+	diskErr := checkDisk(image)
+	if filepath.Base(filepath.Dir(root)) == "v68ap-19,4" {
+		exit := -1
+		if cmd.ProcessState != nil {
+			exit = cmd.ProcessState.ExitCode()
+		}
+		fmt.Fprintf(os.Stderr, "newfs_apfs.exit=%d superblock.valid=%t\n", exit, diskErr == nil)
+	}
+	if err != nil || diskErr != nil {
 		os.Remove(image)
 		return fmt.Errorf("newfs_apfs failed (%v, %v): %s", err, diskErr, lastLines(out, 10))
 	}

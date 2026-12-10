@@ -2,6 +2,7 @@
 
 #include "signals.h"
 #include "pac_lr.h"
+#include "cpa.h"
 #include "device_profile.generated.h"
 #include <sys/random.h>
 
@@ -625,12 +626,26 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
       if (th) call_leave(th, uc);
       return;
     }
-    case SIGILL:
+    case SIGILL: {
       if (si->si_code > 0 && !strcmp(profile::kId, "v68ap-19,4")) {
         uint64_t next = pc, lr = uc->uc_mcontext.regs[30];
-        auto result = pac_lr_step(&g_lr_keys, *reinterpret_cast<const uint32_t*>(pc),
+        uint32_t word;
+        if (!read_guest(pc, &word, sizeof word)) {
+          crash_report(sig, si, uc, "unreadable instruction");
+          break;
+        }
+        static std::atomic<unsigned> cpa_count{}, lr_count{};
+        if (emulate_low_cpa(word, uc->uc_mcontext.regs)) {
+          unsigned count = 1 + cpa_count.fetch_add(1, std::memory_order_relaxed);
+          if ((count & (count - 1)) == 0) logf("sigill.cpa=%u pid=%d", count, getpid());
+          uc->uc_mcontext.pc += 4;
+          return;
+        }
+        auto result = pac_lr_step(&g_lr_keys, word,
                                   uc->uc_mcontext.sp, &next, &lr);
         if (result == PAC_HANDLED) {
+          unsigned count = 1 + lr_count.fetch_add(1, std::memory_order_relaxed);
+          if ((count & (count - 1)) == 0) logf("sigill.pauth_lr=%u pid=%d", count, getpid());
           uc->uc_mcontext.regs[30] = lr;
           uc->uc_mcontext.pc = next;
           return;
@@ -641,8 +656,13 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
         }
       }
       if (emulate_sysreg(uc)) return;
+      uint32_t unknown;
+      if (read_guest(pc, &unknown, sizeof unknown))
+        logf("sigill.unknown word=%#010x pc=%#llx process=%s", unknown,
+             (unsigned long long)pc, g_exe_path);
       crash_report(sig, si, uc, "illegal instruction");
       break;
+    }
     case SIGTRAP:
       if (probe_hit(uc)) return;
       crash_report(sig, si, uc, "breakpoint (brk)");

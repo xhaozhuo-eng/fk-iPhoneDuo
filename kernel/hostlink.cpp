@@ -3,6 +3,7 @@
 #include "signals.h"
 #include "hostlink.h"
 #include "fold_panel.h"
+#include "device_profile.generated.h"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -176,6 +177,16 @@ uint64_t scan(std::vector<uint8_t>* out, uint32_t* width, uint32_t* height) {
   *width = p.width;
   *height = p.height;
   uint64_t hash = h0 ^ (h1 * 0x9e3779b97f4a7c15ull) ^ (h2 * 0xbf58476d1ce4e5b9ull) ^ (h3 * 0x94d049bb133111ebull);
+  if (!strcmp(profile::kId, "v68ap-19,4")) {
+    static std::atomic<bool> reported{};
+    if (!reported.exchange(true) && out->size() >= 4) {
+      size_t different = 0;
+      for (size_t i = 4; i < out->size(); i += 4)
+        if (memcmp(out->data(), out->data() + i, 3) != 0) ++different;
+      logf("first_frame.width=%u height=%u rgb_changed_pixels=%zu scan_hash=%016llx",
+           p.width, p.height, different, (unsigned long long)hash);
+    }
+  }
   return hash ? hash : 1;
 }
 
