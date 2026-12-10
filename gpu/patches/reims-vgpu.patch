@@ -2282,10 +2282,10 @@ index 25aa5744c6e51625255388ffc275e887c384a6bc..6421aaa3417b18763fad31ecb5109631
  #[cfg(target_os = "macos")]
 diff --git a/crates/reims-vgpu-window/src/native/android.rs b/crates/reims-vgpu-window/src/native/android.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09e5c7734a
+index 0000000000000000000000000000000000000000..f4954bb5cf800df781f672e1ea67b6cc3b625aec
 --- /dev/null
 +++ b/crates/reims-vgpu-window/src/native/android.rs
-@@ -0,0 +1,360 @@
+@@ -0,0 +1,382 @@
 +//! The window on Android: the host's own `ANativeWindow`, which a display is drawn into through
 +//! a Vulkan swapchain over it.
 +//!
@@ -2324,7 +2324,7 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +
 +use std::ffi::c_void;
 +use std::ptr::NonNull;
-+use std::sync::Arc;
++use std::sync::{Arc, Weak};
 +use std::time::Duration;
 +
 +use ash::vk;
@@ -2447,6 +2447,8 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +
 +/// What the host gave the library ([`set_native_window`]).
 +struct Given {
++    /// The display that took the window and can receive replacements.
++    owner: Weak<Window>,
 +    /// The window, until a display's window takes it at its opening ([`open`]).
 +    window: Option<NativeWindow>,
 +    /// Its size in pixels as it was given: the host's one screen's ([`host_screens`]).
@@ -2455,6 +2457,7 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +
 +/// The window the host gave last, and its size.
 +static GIVEN: Mutex<Given> = Mutex::new(Given {
++    owner: Weak::new(),
 +    window: None,
 +    pixels: None,
 +});
@@ -2471,7 +2474,14 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +    // SAFETY: the caller's.
 +    let window = NonNull::new(window).map(|window| unsafe { NativeWindow::acquire(window) });
 +    let pixels = window.as_ref().map(NativeWindow::pixels);
-+    let before = std::mem::replace(&mut *GIVEN.lock(), Given { window, pixels });
++    let (before, owner) = {
++        let mut given = GIVEN.lock();
++        given.pixels = pixels;
++        (std::mem::replace(&mut given.window, window), given.owner.upgrade())
++    };
++    if let Some(owner) = owner {
++        owner.surface().request_draw();
++    }
 +    // The release of one no display took, with the lock let go of.
 +    drop(before);
 +}
@@ -2544,7 +2554,18 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +/// asks for its first draw, which makes its swapchain; where the host gave none, or a display's
 +/// window took it already, opens no window and tells the host so.
 +pub(crate) fn open(window: &Arc<Window>) {
-+    let given = GIVEN.lock().window.take();
++    let given = {
++        let mut given = GIVEN.lock();
++        if given.owner.upgrade().is_some() {
++            None
++        } else {
++            let native = given.window.take();
++            if native.is_some() {
++                given.owner = Arc::downgrade(window);
++            }
++            native
++        }
++    };
 +    let Some(native) = given else {
 +        told::none(
 +            "the host gave no ANativeWindow for the display's window \
@@ -2610,6 +2631,7 @@ index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09
 +    }
 +    drop(presenting);
 +    drop(native);
++    GIVEN.lock().owner = Weak::new();
 +}
 +
 +/// The guest of window `id` set a mode: the window keeps its size, and its next draw, which the

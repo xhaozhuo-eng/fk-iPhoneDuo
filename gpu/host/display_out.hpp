@@ -98,10 +98,12 @@ class DisplayOut {
     AImageReader_ImageListener listener = {this, [](void* ctx, AImageReader* source) {
                                              static_cast<DisplayOut*>(ctx)->image_available(source);
                                            }};
-    AImageReader_setImageListener(reader, &listener);
-    if (AImageReader_getWindow(reader, &window) != AMEDIA_OK || !window) {
+    if (AImageReader_getWindow(reader, &window) != AMEDIA_OK || !window ||
+        AImageReader_setImageListener(reader, &listener) != AMEDIA_OK) {
       AImageReader_delete(reader);
-      say_("the display: the image reader has no window");
+      reader = nullptr;
+      window = nullptr;
+      say_("the display: failed to configure reader window or listener");
       return false;
     }
     return true;
@@ -109,17 +111,18 @@ class DisplayOut {
 
   // Three possible geometries: startup, cover and inner. Keep the readers alive
   // while Vulkan and the app retire buffers from an earlier mode.
-  void select_panel(uint32_t panel) {
+  bool select_panel(uint32_t panel) {
     FoldMetrics next = fold_metrics(panel);
-    if (width_ == next.width && height_ == next.height) return;
+    if (width_ == next.width && height_ == next.height) return true;
     auto& pair = readers_[{next.width, next.height}];
-    if (!pair.second && !make_reader(next.width, next.height, pair.first, pair.second)) return;
+    if (!pair.second && !make_reader(next.width, next.height, pair.first, pair.second)) return false;
     reader_ = pair.first;
     window_ = pair.second;
     width_ = next.width;
     height_ = next.height;
     rvg_android_set_native_window(window_);
     sent_.clear();
+    return true;
   }
 
   // The reader's thread: a frame the library presented.
@@ -246,7 +249,10 @@ class DisplayOut {
         std::lock_guard<std::mutex> hold(lock_);
         if (p.magic == kDisplayFold) {
           const uint32_t words[] = {p.a, p.b, p.c, p.d};
-          if (fold_valid(words)) select_panel(p.b);
+          if (fold_valid(words) && !select_panel(p.b)) {
+            say_("the display: retry panel %u on reconnect", p.b);
+            break;  // relay restarts below; the app replays its latest panel
+          }
         } else if (p.magic == kDisplayReleased) {
           auto it = held_.find(p.a);
           if (it != held_.end()) {

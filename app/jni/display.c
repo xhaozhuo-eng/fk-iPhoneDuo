@@ -167,7 +167,15 @@ static void forget_buffers(void) {
 static void send_fold(void) {  // g_lock held
   if (g_client < 0 || g_fold_panel < 0) return;
   struct DisplayPacket packet = {kDisplayFold, 1, (uint32_t)g_fold_panel, 0, 0};
-  send(g_client, &packet, sizeof packet, MSG_NOSIGNAL);
+  // Keep changes ordered with connection setup, even under backpressure.
+  ssize_t sent;
+  do sent = send(g_client, &packet, sizeof packet, MSG_DONTWAIT | MSG_NOSIGNAL);
+  while (sent < 0 && errno == EINTR);
+  if (sent != (ssize_t)sizeof packet) {
+    LOGI("display link: fold send failed (%s); replay on reconnect",
+         sent < 0 ? strerror(errno) : "short packet");
+    shutdown(g_client, SHUT_RDWR);
+  }
 }
 
 JNIEXPORT void JNICALL Java_dev_idroid_panel_DisplayLink_setFold(JNIEnv* env, jclass cls, jint panel) {
