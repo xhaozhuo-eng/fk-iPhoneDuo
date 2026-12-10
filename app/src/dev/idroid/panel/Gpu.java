@@ -111,7 +111,8 @@ final class Gpu {
      * the display, on a socket of its own) and asked nothing: it listens once the library
      * has taken the device. A few seconds; not on the main thread.
      */
-    static Probe probe(Context c) {
+    static synchronized Probe probe(Context c) {
+        long probeGeneration = GpuWatch.generation();
         File host = new File(c.getApplicationInfo().nativeLibraryDir, "libgpuhost.so");
         if (!host.exists()) return Probe.NO_HOST;
         File dir = new File(Kernel.home(c), "gpu"), log = new File(Kernel.home(c), "gpu-probe.log");
@@ -131,7 +132,14 @@ final class Gpu {
                 Thread.sleep(100);
             }
             Log.w(TAG, "the GPU's host did not start (files/gpu-probe.log)");
-            return says(log, "listening on") ? Probe.YES : Probe.REFUSED;
+            if (says(log, "listening on")) return Probe.YES;
+            if (!p.isAlive() && p.exitValue() == 1) {
+                try (java.io.BufferedReader lines = java.nio.file.Files.newBufferedReader(log.toPath())) {
+                    String line;
+                    while ((line = lines.readLine()) != null) GpuWatch.probeRefused(probeGeneration, line);
+                }
+            }
+            return Probe.REFUSED;
         } catch (IOException | InterruptedException e) {
             Log.w(TAG, "the GPU's host did not start", e);
             return Probe.REFUSED;

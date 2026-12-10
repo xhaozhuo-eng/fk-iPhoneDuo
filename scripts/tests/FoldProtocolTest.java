@@ -44,6 +44,23 @@ final class FoldProtocolTest {
         if (GpuWatch.mode() != GpuWatch.Mode.CPU) throw new AssertionError("second-tier fault");
         GpuWatch.reset();
         if (GpuWatch.mode() != GpuWatch.Mode.FULL) throw new AssertionError("reset");
+        long probe = GpuWatch.generation();
+        String refusal = "the device is below the runtime's floor: it lacks ";
+        String missing = "VkPhysicalDeviceFeatures.vertexPipelineStoresAndAtomics";
+        GpuWatch.probeRefused(probe, refusal + "nullDescriptor); refused (rt-refused-no-device)");
+        if (GpuWatch.mode() != GpuWatch.Mode.FULL) throw new AssertionError("recoverable L1");
+        GpuWatch.probeRefused(probe, missing);
+        if (GpuWatch.mode() != GpuWatch.Mode.FULL) throw new AssertionError("unrelated log");
+        GpuWatch.reset();
+        GpuWatch.probeRefused(probe, refusal + missing + "); refused (rt-refused-no-device)");
+        if (GpuWatch.mode() != GpuWatch.Mode.FULL) throw new AssertionError("stale probe");
+        for (String feature : new String[] {"shaderClipDistance", "shaderTessellationAndGeometryPointSize",
+                "vertexPipelineStoresAndAtomics"}) {
+            GpuWatch.probeRefused(GpuWatch.generation(), refusal + "VkPhysicalDeviceFeatures." + feature
+                    + "); refused (rt-refused-no-device)");
+            if (GpuWatch.mode() != GpuWatch.Mode.CPU) throw new AssertionError(feature);
+            GpuWatch.reset();
+        }
         System.out.println("Fold TCP transitions, reconnect replay and GPU fallback passed");
     }
     static void packet(Socket s, int panel, int angle) throws Exception {

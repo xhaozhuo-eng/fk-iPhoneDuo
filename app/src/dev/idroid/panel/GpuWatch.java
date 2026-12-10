@@ -13,6 +13,20 @@ final class GpuWatch {
     private static long generation;
 
     static synchronized Mode mode() { return mode; }
+    static synchronized long generation() { return generation; }
+
+    // L1 has no workaround for these three runtime floor requirements.
+    static synchronized void probeRefused(long probeGeneration, String line) {
+        if (probeGeneration != generation || !line.contains("the device is below the runtime's floor: it lacks ")
+                || !line.contains("refused (rt-refused-no-device)")) return;
+        if (line.contains("VkPhysicalDeviceFeatures.shaderClipDistance")
+                || line.contains("VkPhysicalDeviceFeatures.shaderTessellationAndGeometryPointSize")
+                || line.contains("VkPhysicalDeviceFeatures.vertexPipelineStoresAndAtomics")) {
+            generation++;
+            mode = Mode.CPU;
+        }
+    }
+
     static synchronized long begin() { return ++generation; }
     static synchronized void reset() { generation++; mode = Mode.FULL; }
     static synchronized void failed(long boot) {
