@@ -1,0 +1,5 @@
+Display 0: 1168 x 1712, 460 dpi, 120.0 fps
+DisplayCutout{insets=Rect(0, 92 - 0, 0) boundingRect={Bounds=[Rect(544, 24 - 624, 92)]}}
+Display 1: 1672 x 2364, 430 dpi, 120.0 fps
+DisplayCutout{insets=Rect(0, 88 - 0, 0) boundingRect={Bounds=[Rect(1540, 22 - 1618, 88)]}}
+DeviceState=OPENED

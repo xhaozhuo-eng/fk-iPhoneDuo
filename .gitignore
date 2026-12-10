@@ -2,3 +2,16 @@
 /build/
 __pycache__/
 .DS_Store
+# iPhone 18 Fold workspace local caches & Apple copyrighted firmware (NEVER commit)
+fold-workspace/firmware/
+fold-workspace/tools/
+fold-workspace/artifacts/build/
+fold-workspace/artifacts/devicetree/v68ap.json
+fold-workspace/artifacts/devicetree/d27ap.json
+fold-workspace/artifacts/devicetree/v68ap-kexts.txt
+*.ipsw
+*.aea
+*.dmg
+*.im4p
+kernelcache*
+dyld_shared_cache*

@@ -1,0 +1,2 @@
+mCurrentDisplay=1672x2364
+FoldingFeature: FLAT

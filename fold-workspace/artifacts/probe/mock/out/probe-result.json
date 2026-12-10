@@ -1,0 +1,139 @@
+{
+    "Timestamp":  "2026-12-10 11:42:50 +08:00",
+    "Mode":  "mock",
+    "Serial":  "",
+    "Kernel":  "6.12.23",
+    "CpuCores":  10,
+    "CpuFeatures":  [
+                        "fp",
+                        "asimd",
+                        "evtstrm",
+                        "aes",
+                        "pmull",
+                        "sha1",
+                        "sha2",
+                        "crc32",
+                        "atomics",
+                        "fphp",
+                        "asimdhp",
+                        "cpuid",
+                        "asimdrdm",
+                        "jscvt",
+                        "fcma",
+                        "lrcpc",
+                        "dcpop",
+                        "sha3",
+                        "sm3",
+                        "sm4",
+                        "asimddp",
+                        "sha512",
+                        "sve",
+                        "asimdfhm",
+                        "dit",
+                        "uscat",
+                        "ilrcpc",
+                        "flagm",
+                        "sb",
+                        "paca",
+                        "pacg",
+                        "dcpodp",
+                        "sve2",
+                        "sveaes",
+                        "svepmull",
+                        "svebitperm",
+                        "svesha3",
+                        "svesm4",
+                        "flagm2",
+                        "frint",
+                        "svei8mm",
+                        "svebf16",
+                        "i8mm",
+                        "bf16",
+                        "dgh",
+                        "bti",
+                        "ecv",
+                        "afp",
+                        "wfxt",
+                        "sme",
+                        "smef64f64",
+                        "smei16i64",
+                        "sme2"
+                    ],
+    "RamGB":  15.62,
+    "FreeDataGB":  286.1,
+    "SELinux":  "Enforcing",
+    "VulkanExts":  {
+                       "VK_KHR_swapchain":  true,
+                       "VK_EXT_attachment_feedback_loop_layout":  true,
+                       "VK_ANDROID_external_memory_android_hardware_buffer":  true,
+                       "VK_KHR_external_semaphore_fd":  true
+                   },
+    "VulkanFeats":  {
+                        "shaderOutputViewportIndex":  true
+                    },
+    "Resolutions":  [
+                        "1168x1712",
+                        "1672x2364"
+                    ],
+    "Cutouts":  [
+                    "DisplayCutout{insets=Rect(0, 92 - 0, 0) boundingRect={Bounds=[Rect(544, 24 - 624, 92)]}}",
+                    "DisplayCutout{insets=Rect(0, 88 - 0, 0) boundingRect={Bounds=[Rect(1540, 22 - 1618, 88)]}}"
+                ],
+    "FoldState":  "DeviceState=OPENED",
+    "Checks":  [
+                   {
+                       "Id":  "CPU_BASE_V83",
+                       "Status":  "PASS",
+                       "Detail":  "atomics/lrcpc/jscvt/paca/pacg -\u003e True",
+                       "Impact":  "Track A \u0026 B baseline (iDroid requires Armv8.3)"
+                   },
+                   {
+                       "Id":  "CPU_SME2",
+                       "Status":  "PASS",
+                       "Detail":  "sme=True, sme2=True",
+                       "Impact":  "Track B sysctl FEAT_SME/SME2 advertisement"
+                   },
+                   {
+                       "Id":  "CPU_ARM64EX1",
+                       "Status":  "WARN",
+                       "Detail":  "cpa/cpa2=False, pauth_lr=False",
+                       "Impact":  "WARN means W2-3 CPA2/PAuth_LR offline rewriter is MANDATORY for Track B"
+                   },
+                   {
+                       "Id":  "KERNEL_VER",
+                       "Status":  "PASS",
+                       "Detail":  "Linux 6.12.23 (need \u003e= 5.13)",
+                       "Impact":  "PR_PAC_SET_ENABLED_KEYS \u0026 seccomp"
+                   },
+                   {
+                       "Id":  "RAM_GE_8GB",
+                       "Status":  "PASS",
+                       "Detail":  "15.62 GB",
+                       "Impact":  "iOS 27 boot requires \u003e= 8 GB RAM"
+                   },
+                   {
+                       "Id":  "DISK_GE_50GB",
+                       "Status":  "PASS",
+                       "Detail":  "/data free 286.1 GB (need \u003e= 50 GB)",
+                       "Impact":  "IPSW + unpacked rootfs (~28-40 GB)"
+                   },
+                   {
+                       "Id":  "VULKAN_EXTS",
+                       "Status":  "PASS",
+                       "Detail":  "Required exts present=True",
+                       "Impact":  "WARN falls back to CPU renderer or needs metal2vulkan patch"
+                   },
+                   {
+                       "Id":  "PHANTOM_PROC",
+                       "Status":  "PASS",
+                       "Detail":  "max_phantom_processes=\u00272147483647\u0027",
+                       "Impact":  "Must lift limit (\u003e256 or disable in Developer Options) before boot"
+                   },
+                   {
+                       "Id":  "FOLD_DISPLAY",
+                       "Status":  "PASS",
+                       "Detail":  "Resolutions=1168x1712, 1672x2364; FoldState=DeviceState=OPENED",
+                       "Impact":  "Feeds W2-6 fold shell \u0026 cutout alignment"
+                   }
+               ]
+}

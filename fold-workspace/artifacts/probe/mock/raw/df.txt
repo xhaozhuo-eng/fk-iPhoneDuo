@@ -1,0 +1,2 @@
+Filesystem     1K-blocks     Used Available Use% Mounted on
+/dev/block/dm-42 480000000 180000000 300000000  38% /data
