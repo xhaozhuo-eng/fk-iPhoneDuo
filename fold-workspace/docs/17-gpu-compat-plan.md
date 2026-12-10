@@ -138,3 +138,23 @@ flowchart TD
 3. **依赖 G4 小米 18 Fold 真机首探**：
    - 拿到真机后第一时间运行 W2-7 探针确认 Mali-G2-Ultra-NX 的 `VK_EXT_robustness2`、`VK_EXT_attachment_feedback_loop_layout`、`maxPerStageDescriptorUpdateAfterBindSampledImages`（是否 `>= 327,680`）与 `R32_SFLOAT` blend 实测值，决定默认锁定 L0、L0.5（Shadow-Image）还是 L1（Mali-Safe）。
 应用进程启动时为 L0。GPU host 启动失败可在同次启动中递进到 L1、L2。已运行的客体遇到故障时记录下一次正常启动的档位，避免自动重启触发客体文件写入。设置页重置只影响内存，应用进程重启后恢复 L0。
+
+## 阶段 4 实测后的裁决（Mali 驱动 56.0.0）
+
+阶段 3 归档的 gpu-probe.txt 显示，创建 Metal 默认设备时运行库拒绝了 Mali-G2-Ultra-NX MC16，明确列出下表三项，随后 gpu-host 输出 status 5。日志记录的渲染平面和完成回调都是零。它能证明设备筛选失败，尚不能判定 SpringBoard 或 QuartzCore 的实际启动着色器用到了哪一项。三项都是当前运行库的硬门槛，具体 Metal 绘制是否需要则取决于管线。[固定版本的运行库门槛](https://github.com/steelbrain/metal2vulkan/blob/ea3ae5c095719234b213ec521b67e16b5dffc6d5/crates/metal2vulkan-runtime/src/floor.rs#L669-L702)
+
+| 缺失项 | 何时需要 | 去掉检查的后果 |
+|---|---|---|
+| shaderClipDistance | 顶点或细分后顶点着色器输出 Metal clip_distance 时，由硬件按用户裁剪平面切割图元。翻译器 stage_io/plan.rs 在能力缺失时拒绝这种输出 | 普通全屏三角形可以不用。直接删输出会把应裁掉的部分画出来。片元 discard 对边缘、多重采样、深度或着色器副作用未证明等价 |
+| shaderTessellationAndGeometryPointSize | 细分求值或几何阶段输出点大小时需要。普通顶点阶段写点大小有独立规则。band.rs 的线段转换在此特性可用且顶点输出 PointSize 时才转发 | 三角形或无可观察点大小的管线可逐条处理。客体要求非单位点大小的点绘制若被固定为 1，会改变覆盖范围 |
+| vertexPipelineStoresAndAtomics | 顶点管线执行可见存储或原子更新时需要。requirements/mod.rs 根据执行阶段记录特性，serialize/non_writable.rs 可为只读资源标记 NonWritable | 只读顶点取数可以不用。删去真实的写入会损坏后续读取的缓冲区；移到计算阶段还须证明索引重复、实例、执行次数、同步和原子语义一致 |
+
+代码依据见 [裁剪输出](https://github.com/steelbrain/metal2vulkan/blob/ea3ae5c095719234b213ec521b67e16b5dffc6d5/crates/metal2vulkan/src/lower/stage_io/plan.rs#L165)、[点大小转发](https://github.com/steelbrain/metal2vulkan/blob/ea3ae5c095719234b213ec521b67e16b5dffc6d5/crates/metal2vulkan/src/pipeline/link/band.rs#L275)、[分阶段存储](https://github.com/steelbrain/metal2vulkan/blob/ea3ae5c095719234b213ec521b67e16b5dffc6d5/crates/metal2vulkan/src/spirv/requirements/mod.rs#L456) 和 [只读资源处理](https://github.com/steelbrain/metal2vulkan/blob/ea3ae5c095719234b213ec521b67e16b5dffc6d5/crates/metal2vulkan/src/spirv/serialize/non_writable.rs)。
+
+| 方案 | 适用条件与建议 |
+|---|---|
+| 放宽探针并模拟或剔除 | 仅弱化设备创建门槛不能保证 GPU 正确出画面。只可剔除已证明无可观察影响的操作；完整模拟需验证像素和缓冲区结果，当前不作为默认方案 |
+| 翻译层按管线降级 | 建议作为 GPU 恢复方向。以实际设备能力编译，先允许无依赖管线，逐条拒绝未实现的语义。要取得客体代表性管线、验证生成的 SPIR-V，并设计失败后如何重建渲染状态。当前没有逐管线 CPU 接管的验证结果 |
+| 维持 CPU 回退 | 本版采用。对上述硬缺项，L1 的空描述符、混合格式和合成开关均无法补齐。初始引导的探测进程明确拒绝后，GpuWatch 直接进内存 L2，同进程的下一次客体启动省去无效重试。超时、宿主缺失、其他拒绝和失效探测不触发这条规则；重置或进程重启后可重新评估 |
+
+**primary.prof。** Android ART 管理 /data/misc/profiles/cur/0/dev.idroid.panel/primary.prof。普通应用没有受支持的应用设置可以保证 ART 永不创建或更新它。manifest 的 profileable 控制外部性能分析访问，停用 AndroidX ProfileInstaller 只影响基线配置文件的安装。阶段 3 观察到读写打开，具体写入调用尚未捕获。本次仅核对结论。[Android profileable](https://developer.android.com/guide/topics/manifest/profileable-element) · [ART 编译配置](https://source.android.com/docs/core/runtime/configure)
