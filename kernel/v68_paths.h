@@ -12,16 +12,20 @@ inline bool allowed_device(std::string_view name) {
          name == "/dev/random" || name == "/dev/urandom";
 }
 
+inline bool private_disk(std::string_view name) {
+  return name == "/dev/disk0s1" || name == "/dev/rdisk0s1";
+}
+
 // Walk a relative path from a trusted descriptor. Each component is pinned
 // before walking the next one, including the file used by mmap.
-inline int open_beneath(int base, std::string_view path, bool directory) {
+inline int open_beneath(int base, std::string_view path, bool directory, int access = O_RDONLY) {
   int fd = dup(base);
   while (fd >= 0) {
     auto end = path.find('/');
     std::string part(path.substr(0, end));
     if (part.empty() || part == "." || part == "..") { close(fd); return -1; }
     bool last = end == path.npos;
-    int flags = O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK;
+    int flags = (last && !directory ? access : O_RDONLY) | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK;
     if (!last || directory) flags |= O_DIRECTORY;
     int next = openat(fd, part.c_str(), flags);
     close(fd);

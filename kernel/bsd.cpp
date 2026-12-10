@@ -28,6 +28,8 @@
 #include "log.h"
 #include "memobj.h"
 #include "path.h"
+#include "device_profile.generated.h"
+#include "v68_paths.h"
 #include "signals.h"
 #include "threads.h"
 #include "kevent.h"
@@ -78,6 +80,11 @@ bool fd_guest_path(int fd, char* out) {
 // image file beside the guest root (disks/disk0s1), if there is one: a disk without an
 // image exists but cannot be opened.
 bool disk_node(const char* host_path, bool* raw, uint32_t* rdev, char* image) {
+  if (!strcmp(profile::kProduct, "iPhone19,4")) {
+    if (strncmp(host_path, path::root(), path::root_len()) != 0) return false;
+    host_path += path::root_len();
+    if (!v68::private_disk(host_path)) return false;
+  }
   if (strncmp(host_path, "/dev/", 5) != 0 || !iokit::disk_node(host_path + 5, raw, rdev)) return false;
   if (image) snprintf(image, path::kMax, "%s/../disks/%s", path::root(), host_path + 5 + (*raw ? 1 : 0));
   return true;
@@ -149,7 +156,8 @@ Sys do_open(int64_t dirfd, uint64_t p, int dflags, int mode) {
   uint32_t rdev;
   char image[path::kMax];
   if (disk_node(host_path, &raw, &rdev, image)) {
-    int fd = open(image, (lflags & O_ACCMODE) | O_CLOEXEC);
+    int fd = !strcmp(profile::kProduct, "iPhone19,4") ? path::open_private_disk(lflags)
+                                                      : open(image, (lflags & O_ACCMODE) | O_CLOEXEC);
     ILOG(kPath, "open %s (disk image %s) -> %d", host_path, image, fd);
     return fd < 0 && errno == ENOENT ? Sys::fail(d::ENXIO_) : host(fd);
   }

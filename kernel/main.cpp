@@ -149,11 +149,12 @@ int main(int argc, char** argv) {
         (root != home + "/root" && root != home + "/root.new") || gpu_record || gpu_host ||
         (scratch && scratch != home + "/fwprep-scratch")) return 2;
     int files_fd = open(files, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
-    int root_fd = v68::open_beneath(files_fd, std::string(root).substr(strlen(files) + 1), true);
+    int home_fd = v68::open_beneath(files_fd, "guests/v68ap-19,4", true);
+    int root_fd = v68::open_beneath(home_fd, std::string(root).substr(home.size() + 1), true);
     if (files_fd >= 0) close(files_fd);
     if (root_fd < 0) return 2;
     // Keep the guest root pinned for every subsequent cache open.
-    path::set_private_root_fd(root_fd);
+    path::set_private_root_fd(root_fd, home_fd);
     int shm_fd = open_private_shm(root, scratch ? scratch : home.c_str());
     if (shm_fd < 0) return 2;
     path::set_shm_fd(shm_fd);

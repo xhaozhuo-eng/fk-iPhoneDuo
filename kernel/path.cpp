@@ -59,7 +59,14 @@ void set_root(const char* r_in) {
   if (!g_shm[0]) snprintf(g_shm, sizeof g_shm, "%s/../.ikernel-shm", g_root);
 }
 
-void set_private_root_fd(int fd) { g_private_root = fd; }
+int g_private_home = -1;
+void set_private_root_fd(int fd, int home) {
+  g_private_root = fd;
+  g_private_home = home;
+}
+int open_private_disk(int flags) {
+  return v68::open_beneath(g_private_home, "disks/disk0s1", false, flags & O_ACCMODE);
+}
 
 int open_cache(const char* host, bool directory) {
   if (g_private_root < 0) return open(host, O_RDONLY | O_CLOEXEC | (directory ? O_DIRECTORY : 0));
@@ -139,8 +146,12 @@ int resolve(const char* guest, bool follow_last, char* host_out, char* guest_out
   if (guest_out) memcpy(guest_out, out, olen + 1);
   // Device nodes are the host's (null, zero, random, urandom, tty, ...).
   if (strncmp(out, "/dev/", 5) == 0 && olen < kMax) {
-    if (!strcmp(profile::kProduct, "iPhone19,4") && !v68::allowed_device(out))
-      return darwin::EACCES_;
+    if (!strcmp(profile::kProduct, "iPhone19,4")) {
+      // Only the block and raw aliases of our private image reach disk emulation.
+      // All other filesystem operations on these names stay under the guest root.
+      if (v68::private_disk(out)) return to_host(out, host_out) ? 0 : darwin::ENAMETOOLONG_;
+      if (!v68::allowed_device(out)) return darwin::EACCES_;
+    }
     memcpy(host_out, out, olen + 1);
     return 0;
   }

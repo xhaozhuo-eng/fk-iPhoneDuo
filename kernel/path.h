@@ -10,7 +10,8 @@ namespace idroid::path {
 
 inline constexpr size_t kMax = 4096;
 
-void set_private_root_fd(int fd);
+void set_private_root_fd(int fd, int home);
+int open_private_disk(int flags);
 int open_cache(const char* host, bool directory);
 void set_root(const char* host_root);
 const char* root();
