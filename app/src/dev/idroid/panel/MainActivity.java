@@ -160,6 +160,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (fold != null) fold.displayChanged();
+    }
+
+    @Override
     protected void onStop() {
         if (fold != null) fold.stop();
         sound.stop();

@@ -10,5 +10,5 @@ int main() {
   }
   auto cover = fold_metrics(0), inner = fold_metrics(1);
   assert(cover.width == 1398 && cover.height == 2034 && cover.ppi == 460);
-  assert(inner.width == 1878 && inner.height == 2670 && inner.ppi == 430);
+  assert(inner.width == 2670 && inner.height == 1878 && inner.ppi == 430);
 }

@@ -12,6 +12,9 @@ import java.util.Arrays;
 /** Exercise the real writer and reconnect path against a local panel simulator. */
 final class FoldProtocolTest {
     public static void main(String[] args) throws Exception {
+        if (FoldGeometry.panelForMode(2364, 1672) != 1 || FoldGeometry.panelForMode(1672, 2364) != 1
+                || FoldGeometry.panelForMode(1168, 1712) != 0 || FoldGeometry.panelForMode(1170, 2532) != -1)
+            throw new AssertionError("display mode selection");
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             server.setSoTimeout(5000);
             PanelLink link = new PanelLink(new PanelLink.Listener() {

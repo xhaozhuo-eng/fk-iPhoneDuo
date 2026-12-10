@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "gpu.h"
+#include "iokit.h"
 #include "hostlink.h"
 #include "commpage.h"
 #include "loader.h"
@@ -152,6 +153,8 @@ int main(int argc, char** argv) {
     }
   }
   shm::init();
+  const char* panel = getenv("IDROID_FOLD_PANEL");
+  iokit::init_panel(panel && !strcmp(panel, "1") ? 1 : panel && !strcmp(panel, "0") ? 0 : -1);
   // launchd is pid 1; other first programs (tests) get an ordinary pid, since pid 1
   // makes dyld point stdin/stdout/stderr at /dev/null.
   if (first_pid < 0) first_pid = strcmp(program, "/sbin/launchd") == 0 ? 1 : 100;

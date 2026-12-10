@@ -43,7 +43,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private final float defaultAspect;
     private volatile float foldAspect;
     public void onFold(int panel) {
-        foldAspect = panel == 0 ? 1398f / 2034 : 1878f / 2670;
+        foldAspect = panel == 0 ? 1398f / 2034 : 2670f / 1878;
         layoutScreen(getWidth(), getHeight());
     }
     private static final int MAX_FINGERS = 5;
@@ -140,11 +140,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
 
     /** The panel's rectangle: as large as fits, in the middle. */
     private void layoutScreen(int width, int height) {
-        float aspect = defaultAspect;
+        float aspect = foldAspect > 0 ? foldAspect : defaultAspect;
         synchronized (lock) {
             if (frame != null) aspect = (float) frame.getWidth() / frame.getHeight();
         }
-        if (foldAspect > 0) aspect = foldAspect;
         float w = Math.min(width, height * aspect), h = w / aspect;
         float left = (width - w) / 2, top = (height - h) / 2;
         synchronized (lock) {
@@ -285,7 +284,10 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             frame.copyPixelsFromBuffer(pixels);
             ++linkFrames;
         }
-        if (resized) layoutScreen(getWidth(), getHeight());
+        if (resized) {
+            android.util.Log.i("iDroidPanel", "guest frame " + width + "x" + height);
+            layoutScreen(getWidth(), getHeight());
+        }
         draw();
     }
 

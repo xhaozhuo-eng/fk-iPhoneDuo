@@ -25,6 +25,7 @@
 #include "hostlink.h"
 #include "fold_panel.h"
 #include "iosurface.h"
+#include "shm.h"
 #include "ipc.h"
 #include "log.h"
 #include "path.h"
@@ -63,9 +64,9 @@ constexpr uint32_t kWrappedKeyMagic = 0x574b4449;  // 'IDKW': AppleKeyStore wrap
 
 // The built-in panel the framebuffer service reports (iPhone14,7).
 constexpr uint32_t kPanelWidth = profile::kPanelWidth, kPanelHeight = profile::kPanelHeight, kPanelPpi = profile::kPanelPpi;
-std::atomic<int> g_fold_panel{-1};
+std::atomic<int>* g_fold_panel;  // allocated before the first guest fork
 FoldMetrics current_panel() {
-  int panel = g_fold_panel.load();
+  int panel = g_fold_panel->load();
   return panel < 0 ? FoldMetrics{kPanelWidth, kPanelHeight, kPanelPpi} : fold_metrics(panel);
 }
 bool g_panel_on = true;  // as iBoot leaves it, showing the logo
@@ -988,6 +989,10 @@ void swap_end(Swap swap) {
 
 }  // namespace
 
+void init_panel(int panel) {
+  g_fold_panel = new (shm::alloc(sizeof(std::atomic<int>))) std::atomic<int>(panel);
+}
+
 void reset_after_fork() {
   // Held, perhaps, by a thread that is not here; the swaps in it are the parent's to show.
   new (&g_swaps_lock) std::mutex();
@@ -1273,7 +1278,7 @@ void input_from_host(const hostlink::Input& in) {
       report.e = {sizeof report.e, 1, 0, 0, 0xff00, 1, 1, 8, in.a, in.b};
       hid_enqueue(*d, &report, sizeof report);
     }
-    g_fold_panel.store(static_cast<int>(in.a));
+    g_fold_panel->store(static_cast<int>(in.a));
     hostlink::changed();
   } else if (in.kind == hostlink::Input::kKey) {
     if (HidService* d = hid_service_for_page(kUsagePageConsumer)) key_from_host(*d, in.a >> 16, in.a & 0xffff, in.b != 0);

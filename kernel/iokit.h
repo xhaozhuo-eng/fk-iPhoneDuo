@@ -22,4 +22,7 @@ uint64_t user_client_trap(const uint64_t* a);
 // In a fork's child: the display's swaps are shown by a thread of the parent's.
 void reset_after_fork();
 
+// Called once before launchd starts. All guest processes inherit the shared selection.
+void init_panel(int panel);
+
 }  // namespace idroid::iokit

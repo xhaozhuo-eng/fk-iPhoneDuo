@@ -9,6 +9,6 @@ static inline int fold_valid(const uint32_t *words) {
 }
 struct FoldMetrics { uint32_t width, height, ppi; };
 static inline struct FoldMetrics fold_metrics(uint32_t inner) {
-  if (inner) return (struct FoldMetrics){1878, 2670, 430};
+  if (inner) return (struct FoldMetrics){2670, 1878, 430};
   return (struct FoldMetrics){1398, 2034, 460};
 }
