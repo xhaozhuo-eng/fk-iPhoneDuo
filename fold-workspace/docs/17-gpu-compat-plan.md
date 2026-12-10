@@ -158,3 +158,7 @@ flowchart TD
 | 维持 CPU 回退 | 本版采用。对上述硬缺项，L1 的空描述符、混合格式和合成开关均无法补齐。初始引导的探测进程明确拒绝后，GpuWatch 直接进内存 L2，同进程的下一次客体启动省去无效重试。超时、宿主缺失、其他拒绝和失效探测不触发这条规则；重置或进程重启后可重新评估 |
 
 **primary.prof。** Android ART 管理 /data/misc/profiles/cur/0/dev.idroid.panel/primary.prof。普通应用没有受支持的应用设置可以保证 ART 永不创建或更新它。manifest 的 profileable 控制外部性能分析访问，停用 AndroidX ProfileInstaller 只影响基线配置文件的安装。阶段 3 观察到读写打开，具体写入调用尚未捕获。本次仅核对结论。[Android profileable](https://developer.android.com/guide/topics/manifest/profileable-element) · [ART 编译配置](https://source.android.com/docs/core/runtime/configure)
+
+### 阶段 5A 的按管线准入
+
+型号 2608BPX34C 的引导探针和 L0 host 设置 IDROID_PIPELINE_CAPS=1。创建设备时允许缺少 shaderClipDistance、shaderTessellationAndGeometryPointSize、vertexPipelineStoresAndAtomics，翻译器只收到硬件真正启用的能力。render.rs 在构造 Vulkan 管线前核对编译产物的 requirements。需要缺失操作的管线仍可失败，现有 GpuWatch 根据宿主故障选下一启动档位。L1 保留严格门槛。探针启动成功仅证明设备创建成功，Mali 是否呈现 SpringBoard 首帧仍需验证。

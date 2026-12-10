@@ -71,6 +71,8 @@ final class Gpu {
             while (GpuWatch.mode() != GpuWatch.Mode.CPU) {
                 long boot = GpuWatch.begin();
                 boolean safe = GpuWatch.mode() == GpuWatch.Mode.MALI;
+                if (!safe && FoldController.isTarget()) b.environment().put("IDROID_PIPELINE_CAPS", "1");
+                else b.environment().remove("IDROID_PIPELINE_CAPS");
                 if (safe) {
                     b.environment().put("IDROID_MALI_NULL_DESC_FALLBACK", "1");
                     b.environment().put("IDROID_MALI_NO_R32F_BLEND", "1");
@@ -127,6 +129,7 @@ final class Gpu {
                     .redirectOutput(log);
             b.environment().put("HOME", dir.getPath());
             b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
+            if (FoldController.isTarget()) b.environment().put("IDROID_PIPELINE_CAPS", "1");
             p = b.start();
             for (int i = 0; i < 150 && p.isAlive(); i++) {
                 if (says(log, "listening on")) return Probe.YES;

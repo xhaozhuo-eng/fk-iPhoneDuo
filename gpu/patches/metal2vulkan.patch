@@ -339,6 +339,33 @@ index 066945f6a9e8d94b8bf63a2e3608f190c9acba74..b2b179eaa2bcff018fbca5111c4e7eb9
          }
          if let Some(zeros) = zeros.filter(|_| !copies.is_empty()) {
              device.cmd_copy_buffer(command, zeros, buffer, &copies);
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index ce0d17137ac7e72d8f23b924c25fda476ecf8b31..f34c725de5b086bb208ecfb2c43f91da744a1ff7 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -1472,6 +1472,11 @@ unsafe fn query(
+ 
+ /// Decides from what [`query`] read.
+ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
++    let per_pipeline = std::env::var_os("IDROID_PIPELINE_CAPS").is_some_and(|v| v == "1");
++    decide_pipeline_caps(device, per_pipeline)
++}
++
++pub(crate) fn decide_pipeline_caps(device: &Queried, per_pipeline: bool) -> Result<Capabilities, BelowFloor> {
+     if device.version < VERSION {
+         return Err(BelowFloor {
+             missing: vec![Missing::Version(device.version)],
+@@ -1497,7 +1502,9 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+     for feature in REQUIRED.iter().chain(portability) {
+         if *(feature.field)(&mut reported) == vk::TRUE {
+             *(feature.field)(&mut features) = vk::TRUE;
+-        } else {
++        } else if !(per_pipeline && matches!(feature.translator,
++            Some(VkFeature::ShaderClipDistance | VkFeature::ShaderTessellationAndGeometryPointSize
++                | VkFeature::VertexPipelineStoresAndAtomics))) {
+             missing.push(Missing::Feature {
+                 structure: feature.structure,
+                 member: vulkan_name(feature.member),
 diff --git a/crates/metal2vulkan-runtime/src/lib.rs b/crates/metal2vulkan-runtime/src/lib.rs
 index e9d61d2ac604e26ceab20e83f8e39c050ff4c751..cc2e03c2d1bd84b81f4189fa952cc326f228bd33 100644
 --- a/crates/metal2vulkan-runtime/src/lib.rs
@@ -452,6 +479,34 @@ index 66108619bb8535f99482214ce4087aab59bd03ca..4e6038dd23655a1837c1c361910655fb
          })
      }
  
+diff --git a/crates/metal2vulkan-runtime/src/tests/floor.rs b/crates/metal2vulkan-runtime/src/tests/floor.rs
+index 945e7bf920e5e959858539e5310fac73acf213fc..9b717b6bb40ba9677bbf8a6e2275a6ce6188bc2b 100644
+--- a/crates/metal2vulkan-runtime/src/tests/floor.rs
++++ b/crates/metal2vulkan-runtime/src/tests/floor.rs
+@@ -2669,3 +2669,23 @@ fn a_device_that_does_not_calibrate_the_host_clock_is_below_the_floor() {
+     );
+     assert!(TIME_DOMAINS[1] == crate::HOST_DOMAIN);
+ }
++
++
++#[test]
++fn idroid_pipeline_caps_leave_missing_features_disabled() {
++    use crate::floor::{decide_pipeline_caps, shader_enables};
++    use metal2vulkan::device::VkFeature;
++    let mut device = at_the_floor();
++    device.features.core.shader_clip_distance = vk::FALSE;
++    device.features.core.shader_tessellation_and_geometry_point_size = vk::FALSE;
++    device.features.core.vertex_pipeline_stores_and_atomics = vk::FALSE;
++    assert!(decide_pipeline_caps(&device, false).is_err());
++    let caps = decide_pipeline_caps(&device, true).expect("restricted device");
++    let enabled = shader_enables(&caps);
++    for feature in [VkFeature::ShaderClipDistance, VkFeature::ShaderTessellationAndGeometryPointSize,
++                    VkFeature::VertexPipelineStoresAndAtomics] {
++        assert!(!enabled.features.contains(&feature));
++    }
++    device.features.core.dual_src_blend = vk::FALSE;
++    assert!(decide_pipeline_caps(&device, true).is_err());
++}
 diff --git a/crates/metal2vulkan-runtime/src/tests/memory.rs b/crates/metal2vulkan-runtime/src/tests/memory.rs
 index d6945d81aca42b5bf05a4bca3d55ba9625e6efe9..463562a6ee7c7cd1eac198593ee87201d3203667 100644
 --- a/crates/metal2vulkan-runtime/src/tests/memory.rs
