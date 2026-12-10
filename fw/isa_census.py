@@ -13,8 +13,11 @@ is a few hundred words in a few GB, so counts are approximate in their last digi
 
 usage: uv run fw/isa_census.py CACHE_DIR
 """
+import argparse
+import hashlib
+import json
+import re
 import struct
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -82,5 +85,72 @@ def main(cache_dir: str) -> None:
         print(f"  S3_{op1}_C{crn}_C{crm}_{op2:<3} {c:>10,}")
 
 
+def extension_census(directory, table):
+    """Count mask candidates once per family. More specific aliases win ties."""
+    raw = table.read_bytes()
+    pattern = r'^\s*(\w+)_INSNC?\s*\(\s*"([^"]+)"\s*,\s*(0x[0-9a-fA-F]+)\s*,\s*(0x[0-9a-fA-F]+)'
+    rules = set()
+    for macro, name, value, mask in re.findall(pattern, raw.decode(), re.M):
+        if 'SME' in macro:
+            family = 'SME2' if 'SME2' in macro else 'SME'
+            if 'SVE' in macro:
+                family = 'shared SVE/' + family
+        elif macro.startswith('CPA') or macro == 'PAUTH_LR':
+            family = macro
+        else:
+            continue
+        rules.add((family, name, int(value, 16), int(mask, 16)))
+    families = sorted({rule[0] for rule in rules})
+    if not {'CPA', 'PAUTH_LR', 'SME', 'SME2'} <= set(families):
+        raise ValueError('incomplete opcode table')
+    counts = {family: {} for family in families}
+    samples = {family: {} for family in families}
+    buckets = {}
+    for family, name, value, mask in sorted(rules, key=lambda r: (-r[3].bit_count(), r)):
+        for prefix in range(256):
+            if prefix & (mask >> 24) == value >> 24:
+                buckets.setdefault(prefix, {}).setdefault(family, []).append((name, value, mask))
+    files = sorted(p for p in directory.glob('dyld_shared_cache_arm64e_x1*')
+                   if p.suffix not in ('.symbols', '.atlas', '.map'))
+    scanned = {}
+    for path in files:
+        scanned[path.name] = 0
+        for _, size, offset, _, prot in mappings(path):
+            if not prot & 4:
+                continue
+            if size % 4 or offset + size > path.stat().st_size:
+                raise ValueError(f'invalid executable mapping in {path}')
+            for i in range(0, size, 4 << 20):
+                n = min(size - i, 4 << 20) // 4
+                words = np.fromfile(path, dtype='<u4', offset=offset + i, count=n)
+                prefixes = words >> 24
+                scanned[path.name] += len(words)
+                for prefix, groups in buckets.items():
+                    block = words[prefixes == prefix]
+                    if not len(block):
+                        continue
+                    for family, entries in groups.items():
+                        used = np.zeros(len(block), dtype=bool)
+                        for name, value, mask in entries:
+                            match = ((block & mask) == value) & ~used
+                            hits = int(np.count_nonzero(match))
+                            if hits:
+                                used |= match
+                                counts[family][name] = counts[family].get(name, 0) + hits
+                                if name not in samples[family]:
+                                    samples[family][name] = hex(int(block[match.argmax()]))
+    if not sum(scanned.values()):
+        raise ValueError('no executable cache mappings found')
+    return dict(table_sha256=hashlib.sha256(raw).hexdigest(), rules=len(rules),
+                executable_words=scanned, mask_candidates=counts, sample_words=samples)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cache_dir", type=Path)
+    parser.add_argument("--opcode-table", type=Path, help="GNU binutils opcodes/aarch64-tbl.h")
+    args = parser.parse_args()
+    if args.opcode_table:
+        print(json.dumps(extension_census(args.cache_dir, args.opcode_table), indent=2))
+    else:
+        main(args.cache_dir)
