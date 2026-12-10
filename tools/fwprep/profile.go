@@ -61,6 +61,10 @@ type FirmwareProfile struct {
 		ReleaseArch   string `json:"releaseArch"`
 		OSVersion     string `json:"osVersion"`
 	} `json:"os"`
+	RegistryOverrides struct {
+		ProductZeroProps []string `json:"productZeroProps"`
+		ExtraDropNodes   []string `json:"extraDropNodes"`
+	} `json:"registryOverrides"`
 	Display struct {
 		Panels []struct {
 			ID             string  `json:"id"`

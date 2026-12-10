@@ -23,7 +23,11 @@ class ProfileGeneratorTest(unittest.TestCase):
         p = module.load(ROOT / "profiles/v68ap-19,4.json")
         self.assertEqual([], p["firmware"]["patchSets"])
         self.assertEqual("dyld_shared_cache_arm64e_x1", p["firmware"]["dyldCache"]["baseName"])
-        self.assertIsNone(p["identity"]["model"])
+        self.assertEqual("V68AP", p["identity"]["model"])
+        self.assertEqual(("0x8160", "0x0E"), (p["soc"]["chipId"], p["soc"]["boardId"]))
+        self.assertEqual("RELEASE_ARM64_T8160", p["os"]["releaseArch"])
+        self.assertEqual([(1398, 2034, 460), (1878, 2670, 430)],
+                         [(x["widthPx"], x["heightPx"], x["ppi"]) for x in p["display"]["panels"]])
 
     def test_rejects_unsupported_schema(self):
         with tempfile.TemporaryDirectory() as tmp:

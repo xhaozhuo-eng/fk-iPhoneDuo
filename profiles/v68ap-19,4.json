@@ -1,28 +1,195 @@
 {
   "schemaVersion": 1,
   "id": "v68ap-19,4",
-  "identity": {"product": "iPhone19,4", "deviceName": "iPhone Duo", "board": "V68AP", "model": null, "registryModel": null, "targetType": null, "compatible": null},
+  "identity": {
+    "product": "iPhone19,4",
+    "deviceName": "iPhone Duo",
+    "board": "V68AP",
+    "model": "V68AP",
+    "registryModel": "iPhone19,4",
+    "targetType": "V68",
+    "compatible": [
+      "V68AP",
+      "iPhone19,4",
+      "AppleARM"
+    ]
+  },
   "firmware": {
-    "productVersion": "27.2.1", "build": "24B91034",
+    "productVersion": "27.2.1",
+    "build": "24B91034",
     "ipswUrl": "https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw",
-    "ipswFileName": "iPhone19,4_27.2.1_24B91034_Restore.ipsw", "archiveSizeBytes": 13445557143,
+    "ipswFileName": "iPhone19,4_27.2.1_24B91034_Restore.ipsw",
+    "archiveSizeBytes": 13445557143,
     "members": {
-      "system": {"path": "141-28898-100.dmg.aea", "sizeBytes": 9529458688},
-      "cryptex": {"path": "141-28400-104.dmg.aea", "sizeBytes": 2415919104},
-      "deviceTree": {"path": "Firmware/all_flash/DeviceTree.v68ap.im4p", "sizeBytes": 74466, "uncompressedBytes": 74522},
-      "appCryptex": {"path": "141-28395-112.dmg", "sizeBytes": 8957299, "uncompressedBytes": 16777216},
-      "recoveryOS": {"path": "141-28683-110.dmg.aea", "sizeBytes": 260046848, "uncompressedBytes": 260046848},
-      "auxiliary": {"path": "141-27521-110.dmg.aea", "sizeBytes": 553648128, "uncompressedBytes": 553648128},
-      "exclaveCore": {"path": "Firmware/image4/exclavecore_bundle.v68.RELEASE.im4p", "sizeBytes": 12374474, "uncompressedBytes": 33521898},
-      "buildManifest": {"path": "BuildManifest.plist", "sizeBytes": 41976, "uncompressedBytes": 879262},
-      "restoreManifest": {"path": "Restore.plist", "sizeBytes": 441, "uncompressedBytes": 1095},
-      "kernelCache": {"path": "kernelcache.release.v6x-pandia", "sizeBytes": 23995868, "uncompressedBytes": 24016072}
+      "system": {
+        "path": "141-28898-100.dmg.aea",
+        "sizeBytes": 9529458688
+      },
+      "cryptex": {
+        "path": "141-28400-104.dmg.aea",
+        "sizeBytes": 2415919104
+      },
+      "deviceTree": {
+        "path": "Firmware/all_flash/DeviceTree.v68ap.im4p",
+        "sizeBytes": 74466,
+        "uncompressedBytes": 74522
+      },
+      "appCryptex": {
+        "path": "141-28395-112.dmg",
+        "sizeBytes": 8957299,
+        "uncompressedBytes": 16777216
+      },
+      "recoveryOS": {
+        "path": "141-28683-110.dmg.aea",
+        "sizeBytes": 260046848,
+        "uncompressedBytes": 260046848
+      },
+      "auxiliary": {
+        "path": "141-27521-110.dmg.aea",
+        "sizeBytes": 553648128,
+        "uncompressedBytes": 553648128
+      },
+      "exclaveCore": {
+        "path": "Firmware/image4/exclavecore_bundle.v68.RELEASE.im4p",
+        "sizeBytes": 12374474,
+        "uncompressedBytes": 33521898
+      },
+      "buildManifest": {
+        "path": "BuildManifest.plist",
+        "sizeBytes": 41976,
+        "uncompressedBytes": 879262
+      },
+      "restoreManifest": {
+        "path": "Restore.plist",
+        "sizeBytes": 441,
+        "uncompressedBytes": 1095
+      },
+      "kernelCache": {
+        "path": "kernelcache.release.v6x-pandia",
+        "sizeBytes": 23995868,
+        "uncompressedBytes": 24016072
+      }
     },
-    "dyldCache": {"prefix": "dyld_shared_cache_arm64e_x1", "baseName": "dyld_shared_cache_arm64e_x1", "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e_x1"},
+    "dyldCache": {
+      "prefix": "dyld_shared_cache_arm64e_x1",
+      "baseName": "dyld_shared_cache_arm64e_x1",
+      "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e_x1"
+    },
     "patchSets": []
   },
-  "soc": {"chipId": "0x8160", "cpuType": "T8160"},
-  "os": {"kernelRelease": null, "kernelBuild": null, "kernelDate": null, "releaseArch": null, "osVersion": "24B91034"},
-  "display": {"panels": [], "primaryPanel": null, "initialMode": null, "services": []},
-  "fieldStatus": {"identity.model": "unknown", "soc.chipId": "confirmed-by-Restore.plist-CPID", "display": "unknown", "firmware.patchSets": "unknown; fail-closed"}
+  "soc": {
+    "chipId": "0x8160",
+    "boardId": "0x0E",
+    "cpuType": "T8160",
+    "socGeneration": "H19",
+    "cores": {
+      "total": 6,
+      "efficiency": 4,
+      "performance": 2
+    },
+    "memoryClassGiB": 12,
+    "appArch": "arm64e.x1",
+    "graphicsFeatureSet": "APPLE11"
+  },
+  "os": {
+    "kernelRelease": "27.2.0",
+    "kernelBuild": "xnu-13432.52.2~7",
+    "kernelDate": "Tue Oct 13 23:50:12 PDT 2026",
+    "releaseArch": "RELEASE_ARM64_T8160",
+    "kernelVersionString": "Darwin Kernel Version 27.2.0: Tue Oct 13 23:50:12 PDT 2026; root:xnu-13432.52.2~7/RELEASE_ARM64_T8160",
+    "osVersion": "24B91034"
+  },
+  "display": {
+    "panels": [
+      {
+        "id": "cover",
+        "deviceTreeNode": "disp0",
+        "productDisplayNode": "display0",
+        "framebufferUuid": "1C896A2B-F0D7-405C-8D0F-66E4B80AD044",
+        "widthPx": 1398,
+        "heightPx": 2034,
+        "ppi": 460,
+        "scale": 3,
+        "rotationDeg": 0,
+        "touchInsetMm": 2,
+        "specialRegions": [
+          {
+            "type": "Jindo",
+            "curve": "circular",
+            "frame": [
+              1199,
+              88,
+              111,
+              111
+            ]
+          }
+        ]
+      },
+      {
+        "id": "inner",
+        "deviceTreeNode": "dispsec",
+        "productDisplayNode": "display1",
+        "framebufferUuid": "BF0DC480-5EE2-4EC1-B02B-C75E94759832",
+        "widthPx": 1878,
+        "heightPx": 2670,
+        "canvasWidthPx": 2007,
+        "canvasHeightPx": 2853,
+        "ppi": 430,
+        "scale": 3,
+        "rotationDeg": 270,
+        "touchInsetMm": 2,
+        "specialRegions": [
+          {
+            "type": "BlankableRR",
+            "curve": "circular",
+            "frame": [
+              63,
+              710,
+              111,
+              111
+            ]
+          },
+          {
+            "type": "Fold",
+            "frame": [
+              0,
+              1335,
+              1878,
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "primaryPanel": "cover",
+    "initialMode": {
+      "widthPx": 1398,
+      "heightPx": 2034
+    },
+    "services": [
+      {
+        "deviceTreeNode": "disp0",
+        "class": "IOMobileFramebufferShim"
+      }
+    ]
+  },
+  "fieldStatus": {
+    "identity": "verified-from-DeviceTree.v68ap.im4p",
+    "soc": "verified-from-DeviceTree-and-BuildManifest",
+    "os": "verified-from-kernelcache.release.v6x-pandia",
+    "display": "verified-from-DeviceTree-product-display0-display1-and-disp0-dispsec",
+    "firmware.patchSets": "pending-W2-2-DSC-extraction; fail-closed"
+  },
+  "registryOverrides": {
+    "productZeroProps": [
+      "exclaves-enabled",
+      "has-exclaves"
+    ],
+    "extraDropNodes": [
+      "centauri",
+      "baseband-pcie-leda",
+      "wlan-idc",
+      "wlan-heb"
+    ]
+  }
 }

@@ -435,6 +435,14 @@ func buildRegistry(dt *dtNode) *regNode {
 	// job and the telephony stack answers as on a Wi-Fi-only device, instead of waiting
 	// for a baseband that never boots.
 	drop(tree, "baseband")
+	if product := find(tree, "product"); product != nil {
+		for _, prop := range activeProfile.RegistryOverrides.ProductZeroProps {
+			product.props.set(prop, vData(u32(0)))
+		}
+	}
+	for _, name := range activeProfile.RegistryOverrides.ExtraDropNodes {
+		drop(tree, name)
+	}
 	// Display: the framebuffer service sits on the DeviceTree's display pipe (disp0), where
 	// IOMobileFramebuffer.framework looks for device_type and the panel properties.
 	for _, service := range activeProfile.Display.Services {

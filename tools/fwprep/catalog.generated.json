@@ -106,16 +106,85 @@
   },
   "v68ap-19,4": {
     "display": {
-      "initialMode": null,
-      "panels": [],
-      "primaryPanel": null,
-      "services": []
+      "initialMode": {
+        "heightPx": 2034,
+        "widthPx": 1398
+      },
+      "panels": [
+        {
+          "deviceTreeNode": "disp0",
+          "framebufferUuid": "1C896A2B-F0D7-405C-8D0F-66E4B80AD044",
+          "heightPx": 2034,
+          "id": "cover",
+          "ppi": 460,
+          "productDisplayNode": "display0",
+          "rotationDeg": 0,
+          "scale": 3,
+          "specialRegions": [
+            {
+              "curve": "circular",
+              "frame": [
+                1199,
+                88,
+                111,
+                111
+              ],
+              "type": "Jindo"
+            }
+          ],
+          "touchInsetMm": 2,
+          "widthPx": 1398
+        },
+        {
+          "canvasHeightPx": 2853,
+          "canvasWidthPx": 2007,
+          "deviceTreeNode": "dispsec",
+          "framebufferUuid": "BF0DC480-5EE2-4EC1-B02B-C75E94759832",
+          "heightPx": 2670,
+          "id": "inner",
+          "ppi": 430,
+          "productDisplayNode": "display1",
+          "rotationDeg": 270,
+          "scale": 3,
+          "specialRegions": [
+            {
+              "curve": "circular",
+              "frame": [
+                63,
+                710,
+                111,
+                111
+              ],
+              "type": "BlankableRR"
+            },
+            {
+              "frame": [
+                0,
+                1335,
+                1878,
+                0
+              ],
+              "type": "Fold"
+            }
+          ],
+          "touchInsetMm": 2,
+          "widthPx": 1878
+        }
+      ],
+      "primaryPanel": "cover",
+      "services": [
+        {
+          "class": "IOMobileFramebufferShim",
+          "deviceTreeNode": "disp0"
+        }
+      ]
     },
     "fieldStatus": {
-      "display": "unknown",
-      "firmware.patchSets": "unknown; fail-closed",
-      "identity.model": "unknown",
-      "soc.chipId": "confirmed-by-Restore.plist-CPID"
+      "display": "verified-from-DeviceTree-product-display0-display1-and-disp0-dispsec",
+      "firmware.patchSets": "pending-W2-2-DSC-extraction; fail-closed",
+      "identity": "verified-from-DeviceTree.v68ap.im4p",
+      "os": "verified-from-kernelcache.release.v6x-pandia",
+      "soc": "verified-from-DeviceTree-and-BuildManifest"
     },
     "firmware": {
       "archiveSizeBytes": 13445557143,
@@ -183,24 +252,51 @@
     "id": "v68ap-19,4",
     "identity": {
       "board": "V68AP",
-      "compatible": null,
+      "compatible": [
+        "V68AP",
+        "iPhone19,4",
+        "AppleARM"
+      ],
       "deviceName": "iPhone Duo",
-      "model": null,
+      "model": "V68AP",
       "product": "iPhone19,4",
-      "registryModel": null,
-      "targetType": null
+      "registryModel": "iPhone19,4",
+      "targetType": "V68"
     },
     "os": {
-      "kernelBuild": null,
-      "kernelDate": null,
-      "kernelRelease": null,
+      "kernelBuild": "xnu-13432.52.2~7",
+      "kernelDate": "Tue Oct 13 23:50:12 PDT 2026",
+      "kernelRelease": "27.2.0",
+      "kernelVersionString": "Darwin Kernel Version 27.2.0: Tue Oct 13 23:50:12 PDT 2026; root:xnu-13432.52.2~7/RELEASE_ARM64_T8160",
       "osVersion": "24B91034",
-      "releaseArch": null
+      "releaseArch": "RELEASE_ARM64_T8160"
+    },
+    "registryOverrides": {
+      "extraDropNodes": [
+        "centauri",
+        "baseband-pcie-leda",
+        "wlan-idc",
+        "wlan-heb"
+      ],
+      "productZeroProps": [
+        "exclaves-enabled",
+        "has-exclaves"
+      ]
     },
     "schemaVersion": 1,
     "soc": {
+      "appArch": "arm64e.x1",
+      "boardId": "0x0E",
       "chipId": "0x8160",
-      "cpuType": "T8160"
+      "cores": {
+        "efficiency": 4,
+        "performance": 2,
+        "total": 6
+      },
+      "cpuType": "T8160",
+      "graphicsFeatureSet": "APPLE11",
+      "memoryClassGiB": 12,
+      "socGeneration": "H19"
     }
   }
 }
