@@ -52,6 +52,12 @@ if [ -f "$PANEL_CC.cmd" ]; then PANEL_CC="$PANEL_CC.cmd"; fi
 "$PANEL_CC" -O2 -Wall -Wextra -shared -fPIC -o "$O/lib/arm64-v8a/libidroidpanel.so" app/jni/display.c \
   -landroid -lnativewindow -llog -ldl
 "$PANEL_CC" -O2 -Wall -Wextra -fPIE -pie -o "$O/lib/arm64-v8a/libidroidrelay.so" tools/display-relay.c
+# Optional standalone instruction check. It cannot load guest firmware.
+if [ "${IDROID_V68_DEV_PROBE:-0}" = 1 ]; then
+  "$PANEL_CC" -march=armv9.5-a+pauth-lr -Wall -Wextra -o "$O/lib/arm64-v8a/libv68probe.so" \
+    tools/v68-probe/main.c tools/v68-probe/return.S
+  (cd "$O" && jar uf base.apk lib/arm64-v8a/libv68probe.so)
+fi
 (cd "$O" && jar uf base.apk lib/arm64-v8a/libikernel.so lib/arm64-v8a/libidroidpanel.so lib/arm64-v8a/libidroidrelay.so)
 # Hardware rendering, where it is built (scripts/build-gpu.sh; gpu/README.md): the GPU's
 # host, its library and the library's compile helper, programs named as libraries like

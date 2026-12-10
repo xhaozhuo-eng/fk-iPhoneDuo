@@ -176,6 +176,10 @@
         {
           "class": "IOMobileFramebufferShim",
           "deviceTreeNode": "disp0"
+        },
+        {
+          "class": "IOMobileFramebufferShim",
+          "deviceTreeNode": "dispsec"
         }
       ]
     },

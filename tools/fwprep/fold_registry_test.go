@@ -22,7 +22,7 @@ func TestV68GuestRegistry(t *testing.T) {
 		product.props = append(product.props, dtProp{name: key, value: u32(1)})
 	}
 	io := node("arm-io")
-	for _, name := range []string{"centauri", "baseband-pcie-leda", "wlan-idc", "wlan-heb", "dispsec"} {
+	for _, name := range []string{"centauri", "baseband-pcie-leda", "wlan-idc", "wlan-heb", "disp0", "dispsec"} {
 		io.children = append(io.children, node(name))
 	}
 	root := buildRegistry(&dtNode{children: []*dtNode{product, io}})
@@ -35,7 +35,16 @@ func TestV68GuestRegistry(t *testing.T) {
 		}
 	}
 	kept := tree.children[1].children
-	if len(kept) != 1 || kept[0].name != "dispsec" {
+	if len(kept) != 2 {
 		t.Fatal("unexpected arm-io children")
+	}
+	for i, name := range []string{"disp0", "dispsec"} {
+		if kept[i].name != name || len(kept[i].children) != 1 ||
+			kept[i].children[0].name != name || kept[i].children[0].class != "IOMobileFramebufferShim" {
+			t.Fatalf("missing framebuffer service on %s", name)
+		}
+	}
+	if kept[0].children[0].id == kept[1].children[0].id {
+		t.Fatal("duplicate framebuffer service ID")
 	}
 }

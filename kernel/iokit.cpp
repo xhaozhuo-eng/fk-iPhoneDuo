@@ -1849,7 +1849,15 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       } else if (cls == "IOMobileFramebufferShim") {
         auto& snapshot = g_conns[rq.kobj_data].panel_snapshot;
         if (selector == 8 || snapshot == UINT32_MAX) snapshot = g_fold_panel->value.load();
-        const auto panel = panel_metrics(snapshot);
+        const bool duo = !strcmp(profile::kProduct, "iPhone19,4");
+        const int connection_panel = g_nodes[cn.node].name == "dispsec" ? 1 : 0;
+        const auto panel = duo ? fold_metrics(connection_panel) : panel_metrics(snapshot);
+        const int selected = FoldState::panel(g_fold_panel->value.load());
+        const bool active = !duo || connection_panel == (selected < 0 ? 0 : selected);
+        if (!active && (selector == 4 || selector == 5 || selector == 12)) {
+          out.ret = static_cast<int32_t>(0xe00002d8);  // inactive scanout
+          return true;
+        }
         if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
           oscal[0] = panel.width;
           oscal[1] = panel.height;
@@ -1863,7 +1871,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           hostlink::power(g_panel_on);
           if (!g_panel_on) swaps_blank();
         } else if (selector == 25 && scalar_out >= 1) {  // GetPowerState
-          oscal[0] = g_panel_on;
+          oscal[0] = active && g_panel_on;
         } else if (selector == 4 && scalar_out >= 1) {  // SwapBegin -> swap id
           if (snapshot != g_fold_panel->value.load()) {
             snapshot = UINT32_MAX;

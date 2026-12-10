@@ -262,3 +262,23 @@ func TestPruneLaunchdCache(t *testing.T) {
 		t.Fatalf("re-prune from .orig: %v", err)
 	}
 }
+
+func TestInterruptedFormatIsNotInstalled(t *testing.T) {
+	home := t.TempDir()
+	disks := filepath.Join(home, "disks")
+	if err := os.Mkdir(disks, 0700); err != nil {
+		t.Fatal(err)
+	}
+	block := make([]byte, 4096)
+	copy(block[32:], "NXSB")
+	image := filepath.Join(disks, "disk0s1")
+	if err := os.WriteFile(image, block, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := makeDisk(filepath.Join(home, "root"), "unused"); err == nil {
+		t.Fatal("accepted incomplete format")
+	}
+	if _, err := os.Stat(image); err != nil {
+		t.Fatal("existing data lost")
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blacktop/go-apfs/types"
 	"github.com/blacktop/go-plist"
 )
 
@@ -222,13 +223,18 @@ func markMigrated(root, v string) error {
 func makeDisk(root, ikernel string) error {
 	disks := filepath.Join(filepath.Dir(root), "disks")
 	image := filepath.Join(disks, "disk0s1")
-	if info, err := os.Stat(image); err == nil && info.Size() > 0 {
-		return nil
+	if info, err := os.Lstat(image); err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("invalid disk0s1 file")
+		}
+		return checkDisk(image)
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 	if err := os.MkdirAll(disks, 0o755); err != nil {
 		return err
 	}
-	f, err := os.Create(image)
+	f, err := os.OpenFile(image, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		return err
 	}
@@ -249,14 +255,25 @@ func makeDisk(root, ikernel string) error {
 	cmd.Dir = filepath.Dir(root)
 	out, err := cmd.CombinedOutput()
 	os.RemoveAll(scratch)
-	magic := make([]byte, 4)
-	if g, e := os.Open(image); e == nil {
-		g.ReadAt(magic, 32)
-		g.Close()
-	}
-	if string(magic) != "NXSB" {
+	if diskErr := checkDisk(image); err != nil || diskErr != nil {
 		os.Remove(image)
-		return fmt.Errorf("newfs_apfs did not format disk0s1 (%v): %s", err, lastLines(out, 10))
+		return fmt.Errorf("newfs_apfs failed (%v, %v): %s", err, diskErr, lastLines(out, 10))
+	}
+	return nil
+}
+
+func checkDisk(image string) error {
+	f, err := os.Open(image)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var block [4096]byte
+	if _, err := f.ReadAt(block[:], 0); err != nil {
+		return err
+	}
+	if string(block[32:36]) != "NXSB" || !types.VerifyChecksum(block[:]) {
+		return fmt.Errorf("invalid disk0s1 APFS container superblock")
 	}
 	return nil
 }
