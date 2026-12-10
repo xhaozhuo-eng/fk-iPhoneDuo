@@ -377,7 +377,7 @@ void read_guest_string(uint64_t addr, char* out, size_t cap) {
 // a message, a signature, a backtrace and a second message), where abort(), assertions,
 // the Swift runtime, libdispatch and others put the reason before they stop the process.
 // On a phone the reason is in the crash log; here it is logged with the fault.
-void log_crash_messages() {
+void log_crash_messages(uint64_t fault_pc) {
   const uint64_t base = loader::g_cache.base;
   uint32_t images[2];  // imagesOffset, imagesCount
   if (!base || !read_guest(base + 0x1c0, images, sizeof images) || images[1] > 20000) return;
@@ -395,6 +395,16 @@ void log_crash_messages() {
       memcpy(&len, cmds + at + 4, 4);
       if (len < 8 || len > size - at) break;
       if (cmd == 0x19 && len >= 72) {  // LC_SEGMENT_64, its sections after 72 bytes, 80 each
+        uint64_t start, length;
+        uint32_t protection;
+        memcpy(&start, cmds + at + 24, sizeof start);
+        memcpy(&length, cmds + at + 32, sizeof length);
+        memcpy(&protection, cmds + at + 60, sizeof protection);
+        if ((protection & 4) && fault_pc >= start && fault_pc - start < length) {
+          char path[256];
+          read_guest_string(base + info.path_offset, path, sizeof path);
+          logf("sigill.image=%s", path[0] ? path : "unknown");
+        }
         uint32_t nsects;
         memcpy(&nsects, cmds + at + 64, 4);
         for (uint32_t n = 0; n < nsects && 72 + (n + 1) * 80ull <= len; ++n) {
@@ -495,7 +505,7 @@ void crash_report(int sig, siginfo_t* si, ucontext_t* uc, const char* why) {
          (unsigned long long)(i + 2 < 31 ? m.regs[i + 2] : 0), i + 3,
          (unsigned long long)(i + 3 < 31 ? m.regs[i + 3] : 0));
   log_guest_frames(m.regs[29]);
-  log_crash_messages();
+  log_crash_messages(sig == SIGILL ? m.pc : 0);
 }
 
 // Apple implementation-defined system registers some cache code touches; emulated
