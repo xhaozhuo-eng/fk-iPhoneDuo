@@ -80,7 +80,11 @@ if command -v go >/dev/null; then
   MODS="$(go env GOMODCACHE)"
   mkdir -p "$O/assets"
   {
-    echo "== Go $(go env GOVERSION)"; cat "$(go env GOROOT)/LICENSE"; echo
+    go_root=$(go env GOROOT)
+    go_license="$go_root/LICENSE"
+    # Homebrew installs the license alongside libexec (GOROOT).
+    [ -f "$go_license" ] || go_license="$go_root/../LICENSE"
+    echo "== Go $(go env GOVERSION)"; cat "$go_license"; echo
     go version -m "${IDROID_NATIVE_BUILD:-build}/android/fwprep" | awk '$1 == "dep" { print $2, $3 }' | while read -r mod ver; do
       dir="$MODS/$(echo "$mod" | sed 's/[A-Z]/!&/g' | tr 'A-Z' 'a-z')@$ver"
       lic="$(ls "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* "$dir"/UNLICENSE* 2>/dev/null | head -1)"
