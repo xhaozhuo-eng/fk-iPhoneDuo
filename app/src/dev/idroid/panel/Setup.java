@@ -113,7 +113,7 @@ final class Setup {
     }
 
     static long freeStorage(Context c) {
-        return new StatFs(Kernel.home(c).getPath()).getAvailableBytes();
+        return new StatFs(c.getFilesDir().getPath()).getAvailableBytes();
     }
 
     /** For testing the guide on a device without the room: a file `setup-ignore-space` beside the root. */

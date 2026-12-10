@@ -115,6 +115,9 @@ func install(args []string) error {
 			return err
 		}
 	}
+	if err := os.WriteFile(filepath.Join(*root, ".idroid-profile"), []byte(activeProfile.ID+"\n"+activeProfile.Firmware.Build+"\n"), 0o644); err != nil {
+		return err
+	}
 	if archive == nil && !*keep {
 		for _, name := range []string{"system", "cryptex"} {
 			os.Remove(memberPath(name))

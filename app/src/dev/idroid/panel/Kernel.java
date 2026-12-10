@@ -27,12 +27,13 @@ final class Kernel {
     private Kernel() { }
 
     static File home(Context c) {
-        return c.getFilesDir();
+        return GuestRoot.home(c.getFilesDir(), FirmwareDownload.profile.id);
     }
 
     /** Is the firmware's root file system in place (scripts/demo.sh puts it there)? */
     static boolean hasFirmware(Context c) {
-        return new File(home(c), "root/sbin/launchd").exists();
+        DeviceProfile p = FirmwareDownload.profile;
+        return GuestRoot.installed(c.getFilesDir(), p.id, p.build);
     }
 
     /** Boots iOS unless it is running already (from this or an earlier app process). */
