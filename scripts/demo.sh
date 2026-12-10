@@ -21,7 +21,7 @@ export IDROID_TARGET
 . scripts/device.sh
 dkill  # also a system started from the shell (scripts/run.sh): it would hold the panel's port
 [ "$1" = stop ] && exit 0
-adb install -r build/apk/idroid.apk >/dev/null
+adb install -r fold-workspace/artifacts/build/apk/idroid.apk >/dev/null
 . scripts/device.sh  # the package's path changes with every install
 # Android 12+ ends "phantom" child processes of apps beyond 32; a boot has about 210.
 adb shell "device_config set_sync_disabled_for_tests persistent; \

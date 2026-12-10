@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Builds the Android app (app/) into build/apk/idroid.apk with the SDK's command line
-# tools (no Gradle). The app carries ikernel (build/android/ikernel, scripts/build.sh) as
+# Builds the Android app (app/) into fold-workspace/artifacts/build/apk/idroid.apk with the SDK's command line
+# tools (no Gradle). The app carries ikernel ("${IDROID_NATIVE_BUILD:-build}/android/ikernel", scripts/build.sh) as
 # a native library: the one place in a package an app may execute a file from.
 # Debuggable, so that run-as can put the firmware into its data directory.
 set -e
@@ -17,8 +17,8 @@ esac
 export JAVA_TOOL_OPTIONS
 PROFILE="${DEVICE_PROFILE:-d27ap-14,7}"
 # Never package a native build compiled for another profile.
-python scripts/check-pack-profile.py "$PROFILE" build/android/ikernel
-O=build/apk
+python scripts/check-pack-profile.py "$PROFILE" "${IDROID_NATIVE_BUILD:-build}/android/ikernel"
+O=fold-workspace/artifacts/build/apk
 # The version, from git: the name is the last tag's ("v0.3" makes 0.3), with what came after
 # it as git describe says it ("0.3-2-gabc1234", "-dirty" with uncommitted changes); the code
 # is the number of commits, which only grows. Without git (a source archive) VERSION_NAME and
@@ -43,7 +43,7 @@ java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --lib "$JAR" --min-api 26 --ou
 (cd "$O/dex" && jar uf ../base.apk classes.dex)
 (cd "$O" && jar uf base.apk assets/profiles)
 mkdir -p "$O/lib/arm64-v8a"
-cp build/android/ikernel "$O/lib/arm64-v8a/libikernel.so"
+cp "${IDROID_NATIVE_BUILD:-build}/android/ikernel" "$O/lib/arm64-v8a/libikernel.so"
 # The display link's two native pieces: the app's library and the relay a host of another user
 # runs as the app's (tools/display-relay.c), a program named as a library so that it is unpacked.
 NDK="${ANDROID_NDK:-$SDK/ndk/29.0.14206865}"
@@ -73,7 +73,7 @@ fi
 # app's first-run guide runs after the download (app/src/.../FirmwareInstall.java).
 if command -v go >/dev/null; then
   scripts/build-fwprep.sh android
-  cp build/android/fwprep "$O/lib/arm64-v8a/libfwprep.so"
+  cp "${IDROID_NATIVE_BUILD:-build}/android/fwprep" "$O/lib/arm64-v8a/libfwprep.so"
   (cd "$O" && jar uf base.apk lib/arm64-v8a/libfwprep.so)
   # The licenses of what it links, Go's and the modules' (the module cache writes a capital
   # as "!" and the small letter), for the settings' license page (SettingsActivity).
@@ -81,7 +81,7 @@ if command -v go >/dev/null; then
   mkdir -p "$O/assets"
   {
     echo "== Go $(go env GOVERSION)"; cat "$(go env GOROOT)/LICENSE"; echo
-    go version -m build/android/fwprep | awk '$1 == "dep" { print $2, $3 }' | while read -r mod ver; do
+    go version -m "${IDROID_NATIVE_BUILD:-build}/android/fwprep" | awk '$1 == "dep" { print $2, $3 }' | while read -r mod ver; do
       dir="$MODS/$(echo "$mod" | sed 's/[A-Z]/!&/g' | tr 'A-Z' 'a-z')@$ver"
       lic="$(ls "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* "$dir"/UNLICENSE* 2>/dev/null | head -1)"
       echo "== $mod $ver"
@@ -116,7 +116,7 @@ mkdir -p "$O/assets" && cp LICENSE "$O/assets/LICENSE"
 (cd "$O" && jar uf base.apk assets/LICENSE)
 "$BT/zipalign" -f 4 "$O/base.apk" "$O/aligned.apk"
 # One signing key for every build, so a new build installs over the last one.
-KS=build/debug.keystore
+KS=${IDROID_NATIVE_BUILD:-build}/debug.keystore
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias debug -keyalg RSA \
   -keysize 2048 -validity 10000 -dname "CN=iDroid debug" >/dev/null 2>&1
 java -cp "$BT/lib/apksigner.jar" com.android.apksigner.ApkSignerTool sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --out "$O/idroid.apk" "$O/aligned.apk"

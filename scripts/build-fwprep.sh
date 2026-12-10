@@ -8,8 +8,8 @@
 set -e
 cd "$(dirname "$0")/.."
 command -v go >/dev/null || { echo "build-fwprep.sh: needs Go (tools/fwprep/go.mod)" >&2; exit 1; }
-ROOT="$(pwd)"
-mkdir -p build/android build/host
+ROOT="$(pwd)/${IDROID_NATIVE_BUILD:-build}"
+mkdir -p "$ROOT/android" "$ROOT/host"
 # lzfse's headers warn under clang; the warnings are not ours.
 quiet() { grep -v -e "__packed" -e "cdefs.h" -e "^# github.com/blacktop/lzfse-cgo" || true; }
 if [ "${1:-android}" = android ]; then
@@ -18,13 +18,13 @@ if [ "${1:-android}" = android ]; then
   CC="${CC:-$NDK/toolchains/llvm/prebuilt/$(ls "$NDK/toolchains/llvm/prebuilt" | head -1)/bin/aarch64-linux-android29-clang}"
   if [ -f "$CC.cmd" ]; then CC="$CC.cmd"; fi
   if command -v cygpath >/dev/null; then CC=$(cygpath -am "$CC"); fi
-  rm -f build/android/fwprep
+  rm -f "$ROOT/android/fwprep"
   (cd tools/fwprep && CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$CC" go build -trimpath -ldflags="-s -w" \
-    -o "$ROOT/build/android/fwprep" . 2>&1 | quiet)
-  [ -f build/android/fwprep ] || { echo "build-fwprep.sh: the Android build failed" >&2; exit 1; }
+    -o "$ROOT/android/fwprep" . 2>&1 | quiet)
+  [ -f "$ROOT/android/fwprep" ] || { echo "build-fwprep.sh: the Android build failed" >&2; exit 1; }
 fi
 if [ "${1:-host}" = host ]; then
-  rm -f build/host/fwprep
-  (cd tools/fwprep && CGO_ENABLED=1 go build -trimpath -o "$ROOT/build/host/fwprep" . 2>&1 | quiet)
-  [ -f build/host/fwprep ] || { echo "build-fwprep.sh: the host build failed" >&2; exit 1; }
+  rm -f "$ROOT/host/fwprep"
+  (cd tools/fwprep && CGO_ENABLED=1 go build -trimpath -o "$ROOT/host/fwprep" . 2>&1 | quiet)
+  [ -f "$ROOT/host/fwprep" ] || { echo "build-fwprep.sh: the host build failed" >&2; exit 1; }
 fi
