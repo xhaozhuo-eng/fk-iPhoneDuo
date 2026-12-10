@@ -1,0 +1,16 @@
+{
+  "build": "24B91034",
+  "image": "QuartzCore",
+  "patches": [
+    {
+      "offset": "0x18428D57C",
+      "expected": ["0xDAC1A7FE", "0xA9BE4FF4"],
+      "replacement": ["0xD503245F", "0x140D9993"]
+    },
+    {
+      "offset": "0x18463BC0C",
+      "expected": ["0xDAC1A7FE", "0xA9BE4FF4", "0xA9017BFD"],
+      "replacement": ["0xD503245F", "0xD2800000", "0xD65F03C0"]
+    }
+  ]
+}
