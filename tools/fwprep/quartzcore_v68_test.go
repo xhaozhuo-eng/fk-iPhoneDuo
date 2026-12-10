@@ -46,5 +46,12 @@ func TestV68QuartzCoreCandidate(t *testing.T) {
 		if err := verifyCache(dir); err != nil {
 			t.Fatal(err)
 		}
+		// Check the actual branch landing site as well as the patched entry.
+		// Equal expected/replacement words make this a read-only assertion.
+		prologue := []uint32{0xdac1a7fe, 0xd10103ff, 0xa90157f6}
+		target := codePatch{addr: uint64(int64(plan[0].addr+4) + delta), expect: prologue, words: prologue}
+		if err := verifyPatchWords(dir, []codePatch{target}); err != nil {
+			t.Fatalf("software renderer landing site: %v", err)
+		}
 	})
 }
