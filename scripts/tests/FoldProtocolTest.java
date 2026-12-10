@@ -39,6 +39,21 @@ final class FoldProtocolTest {
                 }
             } finally { link.stop(); }
         }
+        GpuWatch.Progress p = new GpuWatch.Progress(10);
+        if (p.timedOut(0,10,true,0) || !p.timedOut(240000,10,true,0)) throw new AssertionError("first frame");
+        if (p.timedOut(240001,11,true,0) || p.timedOut(900000,11,true,0)) throw new AssertionError("idle");
+        if (p.timedOut(900001,11,true,1) || !p.timedOut(930001,11,true,1)) throw new AssertionError("stalled response");
+        if (p.timedOut(930002,11,false,1) || p.timedOut(990003,11,true,1)) throw new AssertionError("hidden");
+        java.nio.file.Path log = java.nio.file.Files.createTempFile("gpu-watch", ".log");
+        try {
+            GpuWatch.Tail tail = new GpuWatch.Tail(log.toFile());
+            String refused = "a pipeline create (seqno 1, object 0x1a) was refused: reason\n";
+            java.nio.file.Files.write(log, (refused + refused + "a pipeline create (").getBytes("UTF-8"));
+            if (tail.rejected() || tail.rejected()) throw new AssertionError("duplicate/split refusal");
+            java.nio.file.Files.write(log, "seqno 3, object 0x1b) was refused: reason\n".getBytes("UTF-8"),
+                    java.nio.file.StandardOpenOption.APPEND);
+            if (!tail.rejected()) throw new AssertionError("third refusal");
+        } finally { java.nio.file.Files.delete(log); }
         long boot = GpuWatch.begin();
         GpuWatch.failed(boot);
         GpuWatch.failed(boot);
@@ -76,4 +91,4 @@ final class FoldProtocolTest {
     }
 }
 // No SurfaceFlinger on the development machine.
-final class DisplayLink { static final boolean LOADED = false; static void fold(int panel) {} }
+final class DisplayLink { static final boolean LOADED = false; static void fold(int panel) {} static long frames() { return 0; } }

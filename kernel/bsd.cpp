@@ -941,7 +941,7 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
     }
     case B_guarded_close_np:
     case B_close: case B_close_nocancel:
-      if (static_cast<int>(a[0]) == kLogFd) return Sys::fail(d::EBADF_);
+      if (static_cast<int>(a[0]) == kLogFd || static_cast<int>(a[0]) == path::kShmFd) return Sys::fail(d::EBADF_);
       return host(close(static_cast<int>(a[0])));
     case B_lseek: return host(lseek(static_cast<int>(a[0]), static_cast<off_t>(a[1]), static_cast<int>(a[2])));
     // Guarded descriptors (path, guard*, guardflags, flags, mode): the guard only makes
@@ -956,7 +956,7 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
     case B_openat: case B_openat_nocancel: return do_open(static_cast<int64_t>(a[0]), a[1], static_cast<int>(a[2]), static_cast<int>(a[3]));
     case B_dup: return host(dup(static_cast<int>(a[0])));
     case B_dup2:
-      if (static_cast<int>(a[1]) == kLogFd) return Sys::fail(d::EBADF_);
+      if (static_cast<int>(a[1]) == kLogFd || static_cast<int>(a[1]) == path::kShmFd) return Sys::fail(d::EBADF_);
       return host(dup2(static_cast<int>(a[0]), static_cast<int>(a[1])));
     case B_fstat64: {
       int fd = static_cast<int>(a[0]);
@@ -1424,7 +1424,13 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       return Sys::fail(d::ETIMEDOUT_);
     }
     case B_gettid: {
-      // gettid(uid*, gid*): per-thread credentials; none set
+      // Report the identity installed by settid on this guest thread.
+      if (proc::assumed()) {
+        auto& cr = proc::cred();
+        if (a[0]) memcpy(gp<uint8_t>(a[0]), &cr.euid, 4);
+        if (a[1]) memcpy(gp<uint8_t>(a[1]), &cr.egid, 4);
+        return Sys::ok();
+      }
       if (a[0]) { int32_t m = -1; memcpy(gp<uint8_t>(a[0]), &m, 4); }
       if (a[1]) { int32_t m = -1; memcpy(gp<uint8_t>(a[1]), &m, 4); }
       return Sys::fail(d::ESRCH_);

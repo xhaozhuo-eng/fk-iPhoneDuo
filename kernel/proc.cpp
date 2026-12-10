@@ -548,6 +548,12 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
       memcpy(&fd, act + 4, 4);
       if (type == 2) { int nfd; memcpy(&nfd, act + 8, 4); if (nfd >= 0 && nfd < 1024) keep[nfd] = true; }
       else if (fd >= 0 && fd < 1024 && type != 1) keep[fd] = true;
+      if (fd == path::kShmFd) continue;
+      if (type == 2) {
+        int target;
+        memcpy(&target, act + 8, 4);
+        if (target == path::kShmFd) continue;
+      }
       switch (type) {
         case 0: {  // OPEN
           int oflag;
@@ -574,7 +580,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
   }
   if (flags & 0x4000) {  // CLOEXEC_DEFAULT: descriptors no action named are closed
     for (int fd = 0; fd < 1024; ++fd)
-      if (!keep[fd] && fd != kLogFd) close(fd);
+      if (!keep[fd] && fd != kLogFd && fd != path::kShmFd) close(fd);
   }
   if (flags & 0x400) setsid();  // SETSID
   if (setexec) note_exec();
@@ -672,7 +678,7 @@ trap::Sys execve(trap::Ctx& c, const uint64_t* a) {
 static thread_local int32_t t_assumed_by;  // 0: none
 static thread_local Cred t_cred;
 
-static bool assumed() { return t_assumed_by && t_assumed_by == self().pid; }
+bool assumed() { return t_assumed_by && t_assumed_by == self().pid; }
 
 Cred& cred() { return assumed() ? t_cred : self().cred; }
 

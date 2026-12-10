@@ -61,6 +61,7 @@ Cred& cred();
 // settid: the calling thread takes uid/gid as its identity, or with both 0xffffffff goes
 // back to the process's. Errno-style result: 0, or EPERM (not the superuser, already
 // assuming one, or nothing to go back from).
+bool assumed();
 int assume_identity(uint32_t uid, uint32_t gid);
 // --guest-env KEY=VALUE: added to the environment of every program spawned or exec'd
 // (debugging: OS_ACTIVITY_DT_MODE=1 sends os_log to stderr, which the trap log shows).

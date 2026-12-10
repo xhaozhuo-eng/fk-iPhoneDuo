@@ -42,7 +42,14 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     /** The panel's shape until the first frame says otherwise (iPhone14,7). */
     private final float defaultAspect;
     private volatile float foldAspect;
+    private int foldWidth, foldHeight;
     public void onFold(int panel) {
+        synchronized (lock) {
+            int width = panel == 0 ? 1398 : 2670, height = panel == 0 ? 2034 : 1878;
+            if (frame != null && (frame.getWidth() != width || frame.getHeight() != height)) frame = null;
+            foldWidth = width;
+            foldHeight = height;
+        }
         foldAspect = panel == 0 ? 1398f / 2034 : 2670f / 1878;
         layoutScreen(getWidth(), getHeight());
     }
@@ -116,6 +123,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     public void surfaceCreated(SurfaceHolder holder) {
         synchronized (lock) {
             surfaceReady = true;
+            GpuWatch.visible = panelOn;
             downSince = SystemClock.uptimeMillis();  // nobody saw how long it has been down
         }
         placeLayer();  // the layer's alpha before its first frame: hidden while iOS is not up
@@ -135,6 +143,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         DisplayLink.surface(null);
         synchronized (lock) {
             surfaceReady = false;
+            GpuWatch.visible = false;
         }
     }
 
@@ -142,7 +151,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     private void layoutScreen(int width, int height) {
         float aspect = foldAspect > 0 ? foldAspect : defaultAspect;
         synchronized (lock) {
-            if (frame != null) aspect = (float) frame.getWidth() / frame.getHeight();
+            if (foldAspect <= 0 && frame != null) aspect = (float) frame.getWidth() / frame.getHeight();
         }
         float w = Math.min(width, height * aspect), h = w / aspect;
         float left = (width - w) / 2, top = (height - h) / 2;
@@ -277,6 +286,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     public void onFrame(int width, int height, ByteBuffer pixels) {
         boolean resized = false;
         synchronized (lock) {
+            if (foldWidth != 0 && (width != foldWidth || height != foldHeight)) return;
             if (frame == null || frame.getWidth() != width || frame.getHeight() != height) {
                 frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 resized = true;
@@ -294,6 +304,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
     @Override
     public void onPower(boolean on) {
         panelOn = on;
+        synchronized (lock) { GpuWatch.visible = on && surfaceReady; }
         placeLayer();
         draw();
     }
@@ -389,6 +400,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             x = (px - screen.left) / screen.width();
             y = (py - screen.top) / screen.height();
         }
+        if (phase == PanelLink.DOWN) GpuWatch.interaction++;
         link.touch(nanos, finger, phase, Math.max(0f, Math.min(1f, x)), Math.max(0f, Math.min(1f, y)));
     }
 

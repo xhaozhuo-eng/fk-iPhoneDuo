@@ -15,9 +15,10 @@ const char* root();
 size_t root_len();
 // The host directory of this boot's shared memory files (POSIX shared memory and
 // semaphores, IOSurfaces, memory entries): .ikernel-shm beside the root, where the guest
-// cannot list or clean it. A boot empties it. set_shm_parent puts it in another directory
+// cannot list or clean it. A boot empties it. set_shm_fd puts it in another directory
 // (--scratch), so that a program can run beside a system booted on the same root.
-void set_shm_parent(const char* host_dir);
+inline constexpr int kShmFd = 999;
+void set_shm_fd(int fd);
 const char* shm_dir();
 // The guest's working directory (a resolved guest path).
 const char* cwd();

@@ -36,18 +36,48 @@ final class GpuWatch {
         else mode = Mode.CPU;
     }
 
-    static void observe(Process host, File gpuLog, File kernelLog, long boot) {
+    static synchronized void stopObserving() { generation++; }
+
+    static volatile boolean visible;
+    static volatile long interaction;
+    static final class Progress {
+        long lastFrames, waitingSince = -1, lastInteraction;
+        boolean sawFrame, awaitingResponse;
+        Progress(long frames) { lastFrames = frames; lastInteraction = interaction; }
+        boolean timedOut(long now, long frames, boolean active, long input) {
+            if (frames != lastFrames) {
+                lastFrames = frames;
+                sawFrame = true;
+                awaitingResponse = false;
+                waitingSince = -1;
+            } else if (active && sawFrame && input != lastInteraction) {
+                awaitingResponse = true;
+            }
+            lastInteraction = input;
+            if (!active || (sawFrame && !awaitingResponse)) {
+                waitingSince = -1;
+                awaitingResponse = false;
+                return false;
+            }
+            if (waitingSince < 0) waitingSince = now;
+            return now - waitingSince >= (sawFrame ? 30_000 : 240_000);
+        }
+    }
+
+    static void observe(Process guest, Process host, File gpuLog, File kernelLog, long boot) {
+        Progress progress = new Progress(DisplayLink.frames());
         Thread thread = new Thread(() -> {
             Tail gpu = new Tail(gpuLog);
             Tail kernel = new Tail(kernelLog);
             try {
                 while (true) {
                     synchronized (GpuWatch.class) { if (boot != generation) return; }
-                    if (gpu.rejected() || kernel.rejected() || (!host.isAlive() && host.exitValue() != 0)) {
+                    if (gpu.rejected() || kernel.rejected() || !host.isAlive() || !guest.isAlive()
+                            || progress.timedOut(System.nanoTime() / 1_000_000, DisplayLink.frames(), visible, interaction)) {
                         failed(boot);
                         return;
                     }
-                    if (!host.isAlive()) return;
+
                     Thread.sleep(500);
                 }
             } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -56,10 +86,13 @@ final class GpuWatch {
         thread.start();
     }
 
-    private static final class Tail {
+    static final class Tail {
+        private static final java.util.regex.Pattern REFUSED = java.util.regex.Pattern.compile(
+                "a pipeline create \\(seqno [0-9]+, object 0x[0-9a-f]+\\) was refused:");
         final File file;
         long offset;
         String suffix = "";
+        int refusals;
         Tail(File file) { this.file = file; }
         boolean rejected() {
             try (RandomAccessFile r = new RandomAccessFile(file, "r")) {
@@ -72,7 +105,11 @@ final class GpuWatch {
                             .toLowerCase(Locale.ROOT);
                     if (chunk.contains("rt-refused") || chunk.contains("below floor") ||
                             chunk.contains("pipeline compilation failed") || chunk.contains("sigsegv")) return true;
-                    suffix = chunk.substring(Math.max(0, chunk.length() - 32));
+                    java.util.regex.Matcher matches = REFUSED.matcher(chunk);
+                    while (matches.find()) {
+                        if (matches.end() > suffix.length() && ++refusals >= 3) return true;
+                    }
+                    suffix = chunk.substring(Math.max(0, chunk.length() - 128));
                 }
             } catch (IOException ignored) { /* Log may not exist yet. */ }
             return false;

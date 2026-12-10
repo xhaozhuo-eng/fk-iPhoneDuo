@@ -59,9 +59,8 @@ void set_root(const char* r_in) {
 const char* root() { return g_root; }
 size_t root_len() { return g_root_len; }
 
-void set_shm_parent(const char* dir) {
-  char abs[kMax];
-  snprintf(g_shm, sizeof g_shm, "%s/.ikernel-shm", realpath(dir, abs) ? abs : dir);
+void set_shm_fd(int fd) {
+  snprintf(g_shm, sizeof g_shm, "/proc/self/fd/%d", fd);
 }
 
 const char* shm_dir() { return g_shm; }

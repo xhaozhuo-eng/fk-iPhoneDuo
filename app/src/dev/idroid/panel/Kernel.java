@@ -41,6 +41,7 @@ final class Kernel {
         if (!hasFirmware(c)) return State.NO_FIRMWARE;
         if (process != null && process.isAlive()) return State.RUNNING;
         if (panelAnswers()) return State.RUNNING;
+        GpuWatch.stopObserving();
         killAll();  // what is left of a boot that no longer serves the panel
         File home = home(c);
         HomeReady.forget(c);  // the new system says again when its Home Screen is up
@@ -51,9 +52,13 @@ final class Kernel {
         cmd.add(new File(home, "root").getPath());
         GuestFiles.install(c, new File(home, "root"));  // the speaker's driver, the app installer, an 8-bit framebuffer
         int panel = FoldController.activePanel(c);
+        java.util.List<String> debug;
+        try { debug = DebugArgs.read(c.getFilesDir(), home); }
+        catch (IOException e) { Log.e(TAG, "invalid debug arguments", e); return State.FAILED; }
         cmd.addAll(Gpu.start(c, home, panel));  // hardware rendering, where the GPU's host starts
-        cmd.addAll(lines(new File(home, "ikernel.args")));
+        cmd.addAll(debug);
         java.util.List<String> program = lines(new File(home, "ikernel.run"));
+        if (!program.isEmpty() && !program.get(0).startsWith("/")) return State.FAILED;
         if (program.isEmpty()) cmd.add("/sbin/launchd"); else cmd.addAll(program);
         try {
             ProcessBuilder builder = new ProcessBuilder(cmd)
@@ -62,7 +67,7 @@ final class Kernel {
                     .redirectOutput(new File(home, "ikernel.log"));
             if (panel >= 0) builder.environment().put("IDROID_FOLD_PANEL", Integer.toString(panel));
             process = builder.start();
-            Gpu.observe(home);
+            Gpu.observe(home, process);
             Log.i(TAG, "booted: " + ikernel);
             return State.RUNNING;
         } catch (IOException e) {
@@ -91,6 +96,7 @@ final class Kernel {
 
     /** Powers the phone off: ends every guest process. */
     static synchronized void shutdown() {
+        GpuWatch.stopObserving();
         killAll();
         process = null;
     }

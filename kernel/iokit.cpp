@@ -23,7 +23,7 @@
 #include "gpu.h"
 #include "device_profile.generated.h"
 #include "hostlink.h"
-#include "fold_panel.h"
+#include "fold_state.h"
 #include "iosurface.h"
 #include "shm.h"
 #include "ipc.h"
@@ -64,11 +64,12 @@ constexpr uint32_t kWrappedKeyMagic = 0x574b4449;  // 'IDKW': AppleKeyStore wrap
 
 // The built-in panel the framebuffer service reports (iPhone14,7).
 constexpr uint32_t kPanelWidth = profile::kPanelWidth, kPanelHeight = profile::kPanelHeight, kPanelPpi = profile::kPanelPpi;
-std::atomic<int>* g_fold_panel;  // allocated before the first guest fork
-FoldMetrics current_panel() {
-  int panel = g_fold_panel->load();
+FoldState* g_fold_panel;  // allocated before the first guest fork
+FoldMetrics panel_metrics(uint32_t snapshot) {
+  int panel = FoldState::panel(snapshot);
   return panel < 0 ? FoldMetrics{kPanelWidth, kPanelHeight, kPanelPpi} : fold_metrics(panel);
 }
+FoldMetrics current_panel() { return panel_metrics(g_fold_panel->value.load()); }
 bool g_panel_on = true;  // as iBoot leaves it, showing the logo
 
 // ---- values (OSObject trees) ---------------------------------------------------------------
@@ -676,6 +677,7 @@ std::vector<Iterator> g_iters;
 struct Connection {
   int node;
   uint32_t type;
+  uint32_t panel_snapshot = UINT32_MAX;
 };
 std::vector<Connection> g_conns;
 
@@ -761,6 +763,7 @@ void ool_reply(ReplySpec& out, const std::vector<uint8_t>& bytes) {
 struct FrontBuffer {
   std::mutex lock;  // its fields
   uint32_t id = 0;
+  uint32_t generation = UINT32_MAX;
   hostlink::Picture picture{};
 };
 FrontBuffer g_front;
@@ -775,6 +778,7 @@ bool front_lock(hostlink::Picture* out) {
   uint32_t id;
   {
     std::lock_guard<std::mutex> hold(g_front.lock);
+    if (g_front.generation != g_fold_panel->value.load()) return false;
     id = g_front.id;
     iosurface::Props lay;
     void* base = nullptr;
@@ -799,6 +803,18 @@ std::atomic<bool> g_front_on_host{false};
 // reads the surface no more.
 void present(uint32_t swap_id, uint32_t surface_id, bool by_host = false, bool* copied = nullptr) {
   if (copied) *copied = false;
+  uint32_t generation = g_fold_panel->value.load();
+  if (generation != g_front.generation) {
+    uint32_t retired;
+    {
+      std::lock_guard<std::mutex> hold(g_front.lock);
+      retired = g_front.id;
+      g_front.id = 0;
+      g_front.generation = generation;
+    }
+    if (retired) iosurface::unhold(retired);
+    if (g_front_on_host.exchange(false)) gpu::present_surface(0);
+  }
   if (surface_id != g_front.id) {
     iosurface::Props lay;
     void* base = nullptr;
@@ -812,6 +828,17 @@ void present(uint32_t swap_id, uint32_t surface_id, bool by_host = false, bool* 
            lay.bytes_per_element);
       iosurface::unhold(surface_id);
       return;
+    }
+    if (generation >= 4) {
+      auto panel = panel_metrics(generation);
+      if (w != panel.width || h != panel.height || generation != g_fold_panel->value.load()) {
+        iosurface::unhold(surface_id);
+        // This swap will never be displayed. Release its fence so a new surface can be drawn.
+        if (copied) *copied = true;
+        return;
+      }
+      if (!g_front.id) logf("framebuffer: first guest surface %u for panel generation %u: %ux%u",
+                            surface_id, generation, w, h);
     }
     uint32_t old;
     {
@@ -990,7 +1017,7 @@ void swap_end(Swap swap) {
 }  // namespace
 
 void init_panel(int panel) {
-  g_fold_panel = new (shm::alloc(sizeof(std::atomic<int>))) std::atomic<int>(panel);
+  g_fold_panel = new (shm::alloc(sizeof(FoldState))) FoldState(panel);
 }
 
 void reset_after_fork() {
@@ -1261,6 +1288,7 @@ void input_from_host(const hostlink::Input& in) {
   if (in.kind == hostlink::Input::kTouch) {
     if (HidService* d = hid_service_for_page(kUsagePageDigitizer)) touch_from_host(*d, in.a, in.b, in.x, in.y, in.time_ns);
   } else if (in.kind == hostlink::Input::kFold) {
+    g_fold_panel->publish(static_cast<int>(in.a));
     // Project-defined IOHIDVendorDefinedEventData on a separate hinge service.
     // Its version-1 payload is two little-endian u32s: panel and whole degrees.
     if (HidService* d = hid_service_for_page(0xff00)) {
@@ -1278,7 +1306,6 @@ void input_from_host(const hostlink::Input& in) {
       report.e = {sizeof report.e, 1, 0, 0, 0xff00, 1, 1, 8, in.a, in.b};
       hid_enqueue(*d, &report, sizeof report);
     }
-    g_fold_panel->store(static_cast<int>(in.a));
     hostlink::changed();
   } else if (in.kind == hostlink::Input::kKey) {
     if (HidService* d = hid_service_for_page(kUsagePageConsumer)) key_from_host(*d, in.a >> 16, in.a & 0xffff, in.b != 0);
@@ -1820,7 +1847,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           inband_out = static_cast<uint32_t>(so.size());
         }
       } else if (cls == "IOMobileFramebufferShim") {
-        const auto panel = current_panel();
+        auto& snapshot = g_conns[rq.kobj_data].panel_snapshot;
+        if (selector == 8 || snapshot == UINT32_MAX) snapshot = g_fold_panel->value.load();
+        const auto panel = panel_metrics(snapshot);
         if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
           oscal[0] = panel.width;
           oscal[1] = panel.height;
@@ -1836,6 +1865,11 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         } else if (selector == 25 && scalar_out >= 1) {  // GetPowerState
           oscal[0] = g_panel_on;
         } else if (selector == 4 && scalar_out >= 1) {  // SwapBegin -> swap id
+          if (snapshot != g_fold_panel->value.load()) {
+            snapshot = UINT32_MAX;
+            out.ret = static_cast<int32_t>(0xe00002d8);  // kIOReturnNotReady: mode changed
+            return true;
+          }
           static uint32_t swap_id = 0;
           oscal[0] = ++swap_id;
         } else if (selector == 5 && inband.size() >= 0xac) {  // SwapEnd(swap state)

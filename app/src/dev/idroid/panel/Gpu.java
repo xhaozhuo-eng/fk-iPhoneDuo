@@ -71,7 +71,7 @@ final class Gpu {
             while (GpuWatch.mode() != GpuWatch.Mode.CPU) {
                 long boot = GpuWatch.begin();
                 boolean safe = GpuWatch.mode() == GpuWatch.Mode.MALI;
-                if (!safe && FoldController.isTarget()) b.environment().put("IDROID_PIPELINE_CAPS", "1");
+                if (FoldController.isTarget()) b.environment().put("IDROID_PIPELINE_CAPS", "1");
                 else b.environment().remove("IDROID_PIPELINE_CAPS");
                 if (safe) {
                     b.environment().put("IDROID_MALI_NULL_DESC_FALLBACK", "1");
@@ -100,9 +100,9 @@ final class Gpu {
 
     private static Process pendingHost;
     private static long pendingBoot;
-    static void observe(File home) {
+    static void observe(File home, Process guest) {
         if (pendingHost != null) {
-            GpuWatch.observe(pendingHost, new File(home, "gpu-host.log"), new File(home, "ikernel.log"), pendingBoot);
+            GpuWatch.observe(guest, pendingHost, new File(home, "gpu-host.log"), new File(home, "ikernel.log"), pendingBoot);
             pendingHost = null;
         }
     }

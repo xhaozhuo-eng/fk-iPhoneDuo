@@ -109,6 +109,7 @@ static void on_complete(void* context, ASurfaceTransactionStats* stats) {
     close(fence);
   }
   pthread_mutex_lock(&g_lock);
+  if (shown->generation == g_generation && shown->layer == g_layer) ++g_frames;
   if (shown->replaced && shown->generation == g_generation && g_client >= 0)
     send_released(g_client, shown->replaced_seq);
   layer_drop(shown->layer);
@@ -240,7 +241,6 @@ static void serve(int fd) {
       for (int i = 0; i < kBuffers; ++i)
         if (g_buffers[i].buffer && g_buffers[i].id == id) b = &g_buffers[i];
       if (b) {
-        ++g_frames;
         apply(b->buffer, b->width, b->height, fence, p.c);
       } else {
         if (fence >= 0) close(fence);

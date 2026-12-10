@@ -19,6 +19,7 @@
 #include "loader.h"
 #include "log.h"
 #include "path.h"
+#include "private_scratch.h"
 #include "signals.h"
 #include "threads.h"
 #include "ipc.h"
@@ -138,7 +139,15 @@ int main(int argc, char** argv) {
   snprintf(g_exe_path, sizeof g_exe_path, "%s", program);
 
   log_init();
-  if (scratch) path::set_shm_parent(scratch);
+  if (scratch) {
+    int fd = open_private_shm(root, scratch);
+    if (fd < 0) { fprintf(stderr, "ikernel: invalid private scratch directory\n"); return 2; }
+    if (fd != path::kShmFd) {
+      if (dup3(fd, path::kShmFd, O_CLOEXEC) < 0) return 2;
+      close(fd);
+    }
+    path::set_shm_fd(path::kShmFd);
+  }
   path::set_root(root);
   {
     // A boot starts with no POSIX shared memory objects.
