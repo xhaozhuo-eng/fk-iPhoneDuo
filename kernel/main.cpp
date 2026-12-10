@@ -20,6 +20,7 @@
 #include "log.h"
 #include "path.h"
 #include "private_scratch.h"
+#include "v68_paths.h"
 #include "signals.h"
 #include "threads.h"
 #include "ipc.h"
@@ -138,6 +139,26 @@ int main(int argc, char** argv) {
   const char* program = argv[i];
   snprintf(g_exe_path, sizeof g_exe_path, "%s", program);
 
+  if (!strcmp(profile::kProduct, "iPhone19,4")) {
+    char files[PATH_MAX], cwd[PATH_MAX];
+    snprintf(files, sizeof files, "/data/user/%u/dev.idroid.panel/files",
+             static_cast<unsigned>(getuid()) / 100000);
+    std::string home = std::string(files) + "/guests/v68ap-19,4";
+    const char* enabled = getenv("IDROID_V68_DEV_PROBE");
+    if (!enabled || strcmp(enabled, "1") || !getcwd(cwd, sizeof cwd) || cwd != home ||
+        (root != home + "/root" && root != home + "/root.new") || gpu_record || gpu_host ||
+        (scratch && scratch != home + "/fwprep-scratch")) return 2;
+    int files_fd = open(files, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
+    int root_fd = v68::open_beneath(files_fd, std::string(root).substr(strlen(files) + 1), true);
+    if (files_fd >= 0) close(files_fd);
+    if (root_fd < 0) return 2;
+    // Keep the guest root pinned for every subsequent cache open.
+    path::set_private_root_fd(root_fd);
+    int shm_fd = open_private_shm(root, scratch ? scratch : home.c_str());
+    if (shm_fd < 0) return 2;
+    path::set_shm_fd(shm_fd);
+    scratch = nullptr;  // Already pinned.
+  }
   log_init();
   if (scratch) {
     int fd = open_private_shm(root, scratch);

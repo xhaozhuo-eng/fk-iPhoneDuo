@@ -82,7 +82,7 @@ int to_host_prot(uint32_t p) {
 }
 
 void map_cache_file(const char* host_path, bool first) {
-  int fd = open(host_path, O_RDONLY | O_CLOEXEC);
+  int fd = path::open_cache(host_path, false);
   if (fd < 0) fatal("open %s: %s", host_path, strerror(errno));
   uint8_t hdr[0x200];
   if (pread(fd, hdr, sizeof hdr, 0) != sizeof hdr || memcmp(hdr, "dyld_v1", 7) != 0) {
@@ -436,7 +436,8 @@ void map_shared_cache(const char* guest_dir) {
   snprintf(g_cache_dir, sizeof g_cache_dir, "%s", guest_dir);
   char host[path::kMax];
   if (path::resolve(guest_dir, true, host) != 0) fatal("cache dir %s", guest_dir);
-  DIR* d = opendir(host);
+  int cache_fd = path::open_cache(host, true);
+  DIR* d = cache_fd < 0 ? nullptr : fdopendir(cache_fd);
   if (!d) fatal("cache dir %s: %s", host, strerror(errno));
   if (!profile::kHasPanel || !profile::kHasQuartzCorePatch) fatal("incomplete device profile: %s", profile::kId);
   ILOG(kLoad, "profile %s %s", profile::kId, profile::kSha256);
@@ -501,7 +502,7 @@ void reset_and_map_shared_cache(const char* guest_dir) {
     register_file(g_cache.dev, g_cache.ino,
                   profile::kDscRelativePath);
     for (int f = 0; f < g_nwr_files; ++f) {
-      int fd = open(g_wr_files[f], O_RDONLY | O_CLOEXEC);
+      int fd = path::open_cache(g_wr_files[f], false);
       if (fd < 0) fatal("open %s: %s", g_wr_files[f], strerror(errno));
       for (int m = 0; m < g_nwr_maps; ++m) {
         if (g_wr_maps[m].file_idx != f) continue;

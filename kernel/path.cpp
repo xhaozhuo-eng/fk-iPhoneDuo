@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "path.h"
+#include "device_profile.generated.h"
+#include "v68_paths.h"
 
 #include <cstdlib>
 
@@ -14,6 +16,7 @@
 namespace idroid::path {
 namespace {
 
+int g_private_root = -1;
 char g_root[kMax];
 char g_shm[kMax + 32];
 size_t g_root_len;
@@ -54,6 +57,14 @@ void set_root(const char* r_in) {
   memcpy(g_root, r, g_root_len);
   g_root[g_root_len] = 0;
   if (!g_shm[0]) snprintf(g_shm, sizeof g_shm, "%s/../.ikernel-shm", g_root);
+}
+
+void set_private_root_fd(int fd) { g_private_root = fd; }
+
+int open_cache(const char* host, bool directory) {
+  if (g_private_root < 0) return open(host, O_RDONLY | O_CLOEXEC | (directory ? O_DIRECTORY : 0));
+  if (strncmp(host, g_root, g_root_len) || host[g_root_len] != '/') return -1;
+  return v68::open_beneath(g_private_root, host + g_root_len + 1, directory);
 }
 
 const char* root() { return g_root; }
@@ -128,6 +139,8 @@ int resolve(const char* guest, bool follow_last, char* host_out, char* guest_out
   if (guest_out) memcpy(guest_out, out, olen + 1);
   // Device nodes are the host's (null, zero, random, urandom, tty, ...).
   if (strncmp(out, "/dev/", 5) == 0 && olen < kMax) {
+    if (!strcmp(profile::kProduct, "iPhone19,4") && !v68::allowed_device(out))
+      return darwin::EACCES_;
     memcpy(host_out, out, olen + 1);
     return 0;
   }

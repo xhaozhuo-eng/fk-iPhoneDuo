@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <limits.h>
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +17,9 @@ int main(int argc, char **argv) {
              (unsigned)getuid() / 100000);
     if (argc != 2 || strcmp(argv[1], "--check-x1-return") || !getcwd(here, sizeof here)
         || !realpath(path, allowed) || strcmp(allowed, path) || strcmp(here, allowed)) return 2;
+    unsigned long caps = getauxval(AT_HWCAP);
+    fprintf(stderr, "address PAC=%d generic PAC=%d\n",
+            !!(caps & HWCAP_PACA), !!(caps & HWCAP_PACG));
     pid_t child = fork();
     if (child == 0) {
         struct rlimit limit = {0, 0};
