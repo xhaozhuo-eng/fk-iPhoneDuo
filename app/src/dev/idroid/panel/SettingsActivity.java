@@ -139,6 +139,14 @@ public final class SettingsActivity extends Activity {
         title.setText(R.string.settings_title);
         LinearLayout g = group(null);
         row(g, getString(R.string.gpu_reset), GpuWatch.mode().name(), v -> { GpuWatch.reset(); render(); });
+        String[] modes = getResources().getStringArray(R.array.fold_modes);
+        row(g, getString(R.string.fold_panel), modes[FoldController.override + 1], v ->
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.fold_panel)
+                        .setSingleChoiceItems(modes, FoldController.override + 1, (dialog, index) -> {
+                            FoldController.override = index - 1;
+                            dialog.dismiss();
+                            render();
+                        }).show());
         updateDetail = row(g, getString(R.string.settings_update), getString(R.string.settings_version, version()), v -> checkUpdate());
         if (checking) updateDetail.setText(R.string.update_checking);
         g = group(null);

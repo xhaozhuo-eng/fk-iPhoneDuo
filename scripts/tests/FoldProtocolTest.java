@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.idroid.panel;
+
+import java.io.DataInputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
+
+/** Exercise the real writer and reconnect path against a local panel simulator. */
+final class FoldProtocolTest {
+    public static void main(String[] args) throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            server.setSoTimeout(5000);
+            PanelLink link = new PanelLink(new PanelLink.Listener() {
+                public void onFold(int panel) {}
+                public void onFrame(int w, int h, ByteBuffer data) {}
+                public void onPower(boolean on) {}
+                public void onRefreshRate(int hz) {}
+                public void onConnection(boolean connected) {}
+            }, server.getLocalPort());
+            link.fold(0, 0);
+            link.start();
+            try {
+                try (Socket first = server.accept()) {
+                    packet(first, 0, 0);
+                    link.fold(1, 179);
+                    packet(first, 1, 179);
+                }
+                try (Socket second = server.accept()) {
+                    packet(second, 1, 179);
+                    link.fold(0, 15);
+                    packet(second, 0, 15);
+                }
+            } finally { link.stop(); }
+        }
+        long boot = GpuWatch.begin();
+        GpuWatch.failed(boot);
+        GpuWatch.failed(boot);
+        if (GpuWatch.mode() != GpuWatch.Mode.MALI) throw new AssertionError("duplicate fault");
+        GpuWatch.failed(GpuWatch.begin());
+        if (GpuWatch.mode() != GpuWatch.Mode.CPU) throw new AssertionError("second-tier fault");
+        GpuWatch.reset();
+        if (GpuWatch.mode() != GpuWatch.Mode.FULL) throw new AssertionError("reset");
+        System.out.println("Fold TCP transitions, reconnect replay and GPU fallback passed");
+    }
+    static void packet(Socket s, int panel, int angle) throws Exception {
+        s.setSoTimeout(5000);
+        byte[] wire = new byte[20];
+        new DataInputStream(s.getInputStream()).readFully(wire);
+        ByteBuffer expected = ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN);
+        expected.putInt(0x4c464449).putInt(1).putInt(panel).putInt(angle).putInt(0);
+        if (!Arrays.equals(wire, expected.array())) throw new AssertionError("wire packet");
+    }
+}
+// No SurfaceFlinger on the development machine.
+final class DisplayLink { static final boolean LOADED = false; static void fold(int panel) {} }

@@ -19,6 +19,7 @@ import android.window.OnBackInvokedDispatcher;
  */
 public final class MainActivity extends Activity {
     private PanelLink link;
+    private FoldController fold;
     private AudioLink sound;
     private PanelView panel;
     private HomeReady homeReady;
@@ -151,6 +152,8 @@ public final class MainActivity extends Activity {
             else if (first)
                 panel.setStatus(app.getString(R.string.status_first_boot), app.getString(R.string.status_first_boot_detail));
         }, "boot").start();
+        fold = new FoldController(this, link);
+        fold.start();
         link.start();
         sound = new AudioLink();
         sound.start();
@@ -158,6 +161,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
+        if (fold != null) fold.stop();
         sound.stop();
         link.stop();
         homeReady.stop();

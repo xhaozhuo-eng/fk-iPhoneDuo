@@ -31,6 +31,7 @@
 #define IDROID_DISPLAY_LINK_NAME "idroid-display"
 
 enum {
+  kDisplayFold = 0x4c464449,   // IDFL: version, panel, degrees, reserved
   kDisplayBuffer = 0x46424449,    // 'IDBF'
   kDisplayFrame = 0x52464449,     // 'IDFR'
   kDisplayReleased = 0x4c524449,  // 'IDRL'

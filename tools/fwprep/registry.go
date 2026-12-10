@@ -394,6 +394,7 @@ func buildRegistry(dt *dtNode) *regNode {
 		return &regNode{name: name, class: "IOHIDEventDriver", chain: hidChain, planes: 1, id: id.take(), props: props}
 	}
 	services = append(services, hid("touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
+	services = append(services, hid("hinge", "Fold Hinge", 0xff00, 1, nil))
 	services = append(services, hid("buttons", "Buttons", 0x0C, 0x01, nil))
 
 	var find func(n *regNode, name string) *regNode

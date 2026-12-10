@@ -150,4 +150,6 @@
     <string name="update_available">有新版本 %1$s</string>
     <string name="update_failed">检查失败：%1$s</string>
     <string name="gpu_reset">重置 GPU 降级状态</string>
+    <string name="fold_panel">折叠屏</string>
+    <string-array name="fold_modes"><item>跟随铰链</item><item>外屏</item><item>内屏</item></string-array>
 </resources>

@@ -23,6 +23,7 @@
 #include "gpu.h"
 #include "device_profile.generated.h"
 #include "hostlink.h"
+#include "fold_panel.h"
 #include "iosurface.h"
 #include "ipc.h"
 #include "log.h"
@@ -62,6 +63,11 @@ constexpr uint32_t kWrappedKeyMagic = 0x574b4449;  // 'IDKW': AppleKeyStore wrap
 
 // The built-in panel the framebuffer service reports (iPhone14,7).
 constexpr uint32_t kPanelWidth = profile::kPanelWidth, kPanelHeight = profile::kPanelHeight, kPanelPpi = profile::kPanelPpi;
+std::atomic<int> g_fold_panel{-1};
+FoldMetrics current_panel() {
+  int panel = g_fold_panel.load();
+  return panel < 0 ? FoldMetrics{kPanelWidth, kPanelHeight, kPanelPpi} : fold_metrics(panel);
+}
 bool g_panel_on = true;  // as iBoot leaves it, showing the logo
 
 // ---- values (OSObject trees) ---------------------------------------------------------------
@@ -1168,7 +1174,9 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   // A contact that begins at the rim of the sensor is a finger coming in over the edge
   // of the glass; the sensor says so, and edge swipes (Home, Control Center, back) are
   // only recognized for touches that began that way. 2 mm of the panel count as the rim.
-  constexpr float kRimX = profile::kTouchInsetMm / 25.4f * kPanelPpi / kPanelWidth, kRimY = profile::kTouchInsetMm / 25.4f * kPanelPpi / kPanelHeight;
+  const auto panel = current_panel();
+  const float rim = profile::kTouchInsetMm / 25.4f * panel.ppi;
+  const float kRimX = rim / panel.width, kRimY = rim / panel.height;
   if (phase == 0 && (f.x < kRimX || f.x > 1 - kRimX || f.y < kRimY || f.y > 1 - kRimY)) change |= kFromEdgeTip;
   bool any = false;
   for (auto& g : g_fingers) any |= g.down;
@@ -1247,6 +1255,26 @@ void input_from_host(const hostlink::Input& in) {
   std::lock_guard<std::mutex> hold(g_hid_lock);
   if (in.kind == hostlink::Input::kTouch) {
     if (HidService* d = hid_service_for_page(kUsagePageDigitizer)) touch_from_host(*d, in.a, in.b, in.x, in.y, in.time_ns);
+  } else if (in.kind == hostlink::Input::kFold) {
+    // Project-defined IOHIDVendorDefinedEventData on a separate hinge service.
+    // Its version-1 payload is two little-endian u32s: panel and whole degrees.
+    if (HidService* d = hid_service_for_page(0xff00)) {
+      struct {
+        HidEventHeader h;
+        struct {
+          uint32_t size, type, options, depth;
+          uint16_t usage_page, usage;
+          uint32_t version, length, panel, angle;
+        } e;
+      } __attribute__((packed)) report{};
+      report.h.timestamp = mach_time_of(0);
+      report.h.sender = g_nodes[d->node].id;
+      report.h.event_count = 1;
+      report.e = {sizeof report.e, 1, 0, 0, 0xff00, 1, 1, 8, in.a, in.b};
+      hid_enqueue(*d, &report, sizeof report);
+    }
+    g_fold_panel.store(static_cast<int>(in.a));
+    hostlink::changed();
   } else if (in.kind == hostlink::Input::kKey) {
     if (HidService* d = hid_service_for_page(kUsagePageConsumer)) key_from_host(*d, in.a >> 16, in.a & 0xffff, in.b != 0);
   }
@@ -1787,15 +1815,14 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           inband_out = static_cast<uint32_t>(so.size());
         }
       } else if (cls == "IOMobileFramebufferShim") {
-        // The panel of iPhone14,7: 1170 x 2532 at 460 ppi. Everything else answers
-        // success with zeros.
+        const auto panel = current_panel();
         if (selector == 8 && scalar_out >= 2) {  // GetDisplaySize
-          oscal[0] = kPanelWidth;
-          oscal[1] = kPanelHeight;
+          oscal[0] = panel.width;
+          oscal[1] = panel.height;
         } else if (selector == 28 && scalar_out >= 1) {  // GetDotPitch
-          oscal[0] = kPanelPpi;
+          oscal[0] = panel.ppi;
         } else if (selector == 29 && inband_out >= 8) {  // GetDisplayArea: mm, two floats
-          float mm[2] = {kPanelWidth * 25.4f / kPanelPpi, kPanelHeight * 25.4f / kPanelPpi};
+          float mm[2] = {panel.width * 25.4f / panel.ppi, panel.height * 25.4f / panel.ppi};
           memcpy(obytes.data(), mm, 8);
         } else if (selector == 12 && !scalars.empty()) {  // RequestPowerChange(on)
           g_panel_on = scalars[0] != 0;

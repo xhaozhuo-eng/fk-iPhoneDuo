@@ -35,6 +35,7 @@ final class PanelLink {
         /** How often iOS draws at most, a second: what this screen should refresh at. */
         void onRefreshRate(int hz);
         void onConnection(boolean connected);
+        void onFold(int panel);
     }
 
     private final Listener listener;
@@ -44,7 +45,10 @@ final class PanelLink {
     private long touchTime;  // the time the server has for the touches that follow
     private Thread reader, writer;
 
-    PanelLink(Listener listener) {
+    private final int port;
+    PanelLink(Listener listener) { this(listener, PORT); }
+    PanelLink(Listener listener, int port) {
+        this.port = port;
         this.listener = listener;
     }
 
@@ -77,6 +81,17 @@ final class PanelLink {
         send(packet(TOUCH).putInt(finger).putInt(phase).putFloat(x).putFloat(y));
     }
 
+    private int foldPanel = -1, hingeAngle;
+    synchronized void fold(int panel, int angle) {
+        if (panel != foldPanel) { listener.onFold(panel); DisplayLink.fold(panel); }
+        foldPanel = panel;
+        hingeAngle = angle;
+        sendFold();
+    }
+    private void sendFold() {
+        if (foldPanel >= 0) send(packet(0x4c464449).putInt(1).putInt(foldPanel).putInt(hingeAngle).putInt(0));
+    }
+
     void key(int usage, boolean down) {
         send(packet(KEY).putInt(0x0C).putInt(usage).putInt(down ? 1 : 0).putInt(0));
     }
@@ -94,12 +109,13 @@ final class PanelLink {
         byte[] header = new byte[16];
         while (running) {
             try (Socket s = new Socket()) {
-                s.connect(new InetSocketAddress("127.0.0.1", PORT), 1000);
+                s.connect(new InetSocketAddress("127.0.0.1", port), 1000);
                 s.setTcpNoDelay(true);
                 synchronized (this) {  // a new server has no time for the touches yet
                     outgoing.clear();
                     touchTime = 0;
                     socket = s;
+                    sendFold();
                 }
                 // The pictures the GPU's host shows come as its buffers (DisplayLink), not here.
                 if (DisplayLink.LOADED) send(packet(NO_PICTURES).putInt(1).putInt(0).putInt(0).putInt(0));

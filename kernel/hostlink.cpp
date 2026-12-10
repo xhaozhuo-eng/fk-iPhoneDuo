@@ -2,6 +2,7 @@
 
 #include "signals.h"
 #include "hostlink.h"
+#include "fold_panel.h"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -88,6 +89,11 @@ void* touch_main(void* arg) {
       memcpy(&in.x, &w[2], 4);
       memcpy(&in.y, &w[3], 4);
       in.time_ns = at;
+    } else if (magic == FOLD_MAGIC) {
+      if (!fold_valid(w)) continue;
+      in.kind = Input::kFold;
+      in.a = w[1];
+      in.b = w[2];
     } else if (magic == kTimeMagic) {
       memcpy(&at, &w[0], 8);
       continue;

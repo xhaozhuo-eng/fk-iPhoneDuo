@@ -61,6 +61,7 @@ static uint32_t g_on_screen_seq;
 static uint32_t g_frame_width, g_frame_height;  // of the frame on the screen
 static struct Buffer g_buffers[kBuffers];
 static int g_started;
+static int g_fold_panel = -1;
 static float g_rate;      // the pictures a second the layer gets at most (0: not said)
 static float g_rate_set;  // what the layer was last told
 
@@ -163,9 +164,26 @@ static void forget_buffers(void) {
   }
 }
 
+static void send_fold(void) {  // g_lock held
+  if (g_client < 0 || g_fold_panel < 0) return;
+  struct DisplayPacket packet = {kDisplayFold, 1, (uint32_t)g_fold_panel, 0, 0};
+  send(g_client, &packet, sizeof packet, MSG_NOSIGNAL);
+}
+
+JNIEXPORT void JNICALL Java_dev_idroid_panel_DisplayLink_setFold(JNIEnv* env, jclass cls, jint panel) {
+  (void)env;
+  (void)cls;
+  if (panel != 0 && panel != 1) return;
+  pthread_mutex_lock(&g_lock);
+  g_fold_panel = panel;
+  send_fold();
+  pthread_mutex_unlock(&g_lock);
+}
+
 static void serve(int fd) {
   pthread_mutex_lock(&g_lock);
   g_client = fd;
+  send_fold();
   ++g_generation;
   g_on_screen = 0;
   send_showing();

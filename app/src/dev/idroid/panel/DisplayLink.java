@@ -48,6 +48,9 @@ final class DisplayLink {
         if (LOADED) setFrameRate(hz);
     }
 
+    static void fold(int panel) { if (LOADED) setFold(panel); }
+    private static native void setFold(int panel);
+
     private static native void setSurface(Surface surface);
 
     private static native void setFrameRate(float hz);

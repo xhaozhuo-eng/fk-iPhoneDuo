@@ -41,6 +41,11 @@ import java.nio.ByteBuffer;
 final class PanelView extends SurfaceView implements SurfaceHolder.Callback, PanelLink.Listener {
     /** The panel's shape until the first frame says otherwise (iPhone14,7). */
     private final float defaultAspect;
+    private volatile float foldAspect;
+    public void onFold(int panel) {
+        foldAspect = panel == 0 ? 1398f / 2034 : 1878f / 2670;
+        layoutScreen(getWidth(), getHeight());
+    }
     private static final int MAX_FINGERS = 5;
     private static final long SPLASH_AFTER_MS = 300, SPLASH_FADE_MS = 500;
     /** How wide the robot is, of the panel. */
@@ -139,6 +144,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         synchronized (lock) {
             if (frame != null) aspect = (float) frame.getWidth() / frame.getHeight();
         }
+        if (foldAspect > 0) aspect = foldAspect;
         float w = Math.min(width, height * aspect), h = w / aspect;
         float left = (width - w) / 2, top = (height - h) / 2;
         synchronized (lock) {
