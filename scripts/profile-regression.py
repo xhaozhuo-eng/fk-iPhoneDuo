@@ -156,7 +156,7 @@ test("APK 签名","java","-cp",str(bt/"lib/apksigner.jar"),"com.android.apksigne
 test("APK 对齐",str(bt/("zipalign.exe" if os.name=="nt" else "zipalign")),"-c","4",str(apk))
 version = test("APK 版本读取",str(bt/("aapt.exe" if os.name=="nt" else "aapt")),"dump","badging",str(apk))
 logs[-1]=(*logs[-1][:2],version.splitlines()[0] if version else "")
-tag = git("describe","--tags","--match","v[0-9]*","--dirty").removeprefix("v")
+tag = git("describe","--always","--tags","--match","v[0-9]*","--dirty").removeprefix("v")
 check("APK 对应当前源码版本",tag,match(r"versionName='([^']+)'",version))
 check("APK 版本号",git("rev-list","--count","HEAD"),match(r"versionCode='(\d+)'",version))
 def cell(x):
