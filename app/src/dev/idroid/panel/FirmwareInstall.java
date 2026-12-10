@@ -81,7 +81,7 @@ final class FirmwareInstall {
         String libs = context.getApplicationInfo().nativeLibraryDir;
         String lastError = null;
         try {
-            ProcessBuilder b = new ProcessBuilder(libs + "/libfwprep.so", "install",
+            ProcessBuilder b = new ProcessBuilder(libs + "/libfwprep.so", "--profile", FirmwareDownload.profile.id, "install",
                     "-firmware", FirmwareDownload.dir(context).getPath(),
                     "-root", staging.getPath(),
                     "-ikernel", libs + "/libikernel.so")

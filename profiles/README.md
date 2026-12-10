@@ -1,0 +1,11 @@
+# Device profiles
+
+`d27ap-14,7` is the default. The other catalog entry, `v68ap-19,4`, describes firmware files only. It cannot be installed or packaged as a runnable profile until its registry, panel and QuartzCore data are verified. Its CPID comes from Restore.plist; missing fields deliberately have no D27 fallback.
+
+The JSON files are authoritative. ZIP member `sizeBytes` is the **compressed** length, not filesystem allocation or extracted length. Kernel `hw.model` and the IORegistry's `model` are distinct fields. Patch locations are unslid VM addresses; original and replacement words are little-endian 32-bit instructions.
+
+1. Regenerate from the repository root with Python 3.10+: `python scripts/gen-profile.py profiles/d27ap-14,7.json --catalog tools/fwprep/catalog.generated.json`. To export the canonical JSON's SHA-256 as a separate file, add `--digest build/profile.sha256`.
+2. Rebuild ikernel and (if available) gpu-host against the generated header. The Go binary embeds the catalog. Android reads the packaged JSON named by `assets/profiles/active.txt`; omitting that selector chooses D27. Set `DEVICE_PROFILE` for packaging a different verified profile. Packaging checks the kernel digest and Go catalog before building.
+3. Firmware preparation accepts `fwprep --profile d27ap-14,7 install -ipsw FILE -root STAGING -ikernel FILE` or `-firmware DIRECTORY` in place of `-ipsw FILE`. Use a dedicated, disposable staging root: installation replaces its contents. A local archive avoids downloading or copying its large stored members; opening an encrypted image may still require network access for its key.
+4. To check an existing cache, the prepare/patch command requires the matching SystemVersion.plist. If it cannot be discovered above the directory, pass `-system-version PATH` to `fwprep cache`. Cache preparation changes the target files. Unknown build, image or words abort before patching.
+5. On Windows, with Go/JDK/Android SDK available, run `python scripts/profile-regression.py --base main --build ../artifacts/build --report ../docs/10-profile-regression.md` after copying the four native binaries and the APK into that build directory. Native unit tests use synthetic inputs; they do not launch the Android binary or boot iOS.

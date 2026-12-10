@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "d27ap-14,7",
+  "identity": {"product": "iPhone14,7", "deviceName": "iPhone 14", "board": "D27AP", "model": "D27AP", "registryModel": "iPhone14,7", "targetType": "D27", "compatible": ["D27AP", "iPhone14,7", "AppleARM"]},
+  "firmware": {
+    "productVersion": "27.2.1", "build": "24B156",
+    "ipswUrl": "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/iPhone14,7_27.2.1_24B156_Restore.ipsw",
+    "ipswFileName": "iPhone14,7_27.2.1_24B156_Restore.ipsw", "archiveSizeBytes": 11435790353,
+    "members": {
+      "system": {"path": "141-10327-223.dmg.aea", "sizeBytes": 8388608000},
+      "cryptex": {"path": "141-09773-235.dmg.aea", "sizeBytes": 2415919104},
+      "deviceTree": {"path": "Firmware/all_flash/DeviceTree.d27ap.im4p", "sizeBytes": 51588}
+    },
+    "dyldCache": {"prefix": "dyld_shared_cache_arm64e", "baseName": "dyld_shared_cache_arm64e", "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e"},
+    "patchSets": [{"build": "24B156", "image": "QuartzCore", "patches": [{"offset": "0x184301BB4", "expected": ["0xD503237F"], "replacement": ["0x140DBE09"]}, {"offset": "0x1846BA540", "expected": ["0xD503237F", "0xA9BE4FF4"], "replacement": ["0xD2800000", "0xD65F03C0"]}]}]
+  },
+  "soc": {"chipId": "0x8110", "cpuType": "T8110"},
+  "os": {"kernelRelease": "27.2.0", "kernelBuild": "xnu-13432.42.3~28", "kernelDate": "Tue Oct 13 21:26:30 PDT 2026", "releaseArch": "RELEASE_ARM64_T8110", "osVersion": "24B156"},
+  "display": {"panels": [{"id": "primary", "deviceTreeNode": "disp0", "widthPx": 1170, "heightPx": 2532, "ppi": 460, "touchInsetMm": 2}], "primaryPanel": "primary", "initialMode": {"widthPx": 1170, "heightPx": 2532}, "services": [{"deviceTreeNode": "disp0", "class": "IOMobileFramebufferShim"}]}
+}

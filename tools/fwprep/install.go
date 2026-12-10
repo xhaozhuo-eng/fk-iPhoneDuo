@@ -12,13 +12,6 @@ import (
 	"github.com/blacktop/go-plist"
 )
 
-// The IPSW's members the app downloads (FirmwareDownload.java).
-const (
-	systemImage  = "141-10327-223.dmg.aea"
-	cryptexImage = "141-09773-235.dmg.aea"
-	deviceTree   = "DeviceTree.d27ap.im4p"
-)
-
 // install makes a root ikernel boots out of the downloaded members, in `root`, which must
 // not exist yet or be what an interrupted install left (it is started over).
 func install(args []string) error {
@@ -27,18 +20,39 @@ func install(args []string) error {
 	root := fl.String("root", "", "the root to make")
 	ikernel := fl.String("ikernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
 	keep := fl.Bool("keep", false, "keep the images afterwards")
+	ipsw := fl.String("ipsw", "", "local IPSW archive (read stored images directly)")
 	fl.Parse(args)
-	if *firmware == "" || *root == "" || *ikernel == "" {
+	if (*firmware == "") == (*ipsw == "") || *root == "" || *ikernel == "" {
 		usage()
 	}
-	img := func(name string) string { return filepath.Join(*firmware, name) }
+	if _, err := patchPlan(activeProfile); err != nil {
+		return err
+	}
+	var archive *localArchive
+	if *ipsw != "" {
+		var err error
+		archive, err = openLocal(*ipsw, activeProfile)
+		if err != nil {
+			return err
+		}
+		defer archive.source.Close()
+	}
+	memberPath := func(role string) string {
+		return filepath.Join(*firmware, filepath.Base(activeProfile.Firmware.Members[role].Path))
+	}
+	imageFor := func(role string) (*image, error) {
+		if archive == nil {
+			return openImage(memberPath(role))
+		}
+		return archive.image(role)
+	}
 	if err := os.RemoveAll(*root); err != nil {
 		return err
 	}
 
 	// The System volume, with what restore leaves of the Data volume under private/var.
 	step("system")
-	im, err := openImage(img(systemImage))
+	im, err := imageFor("system")
 	if err != nil {
 		return err
 	}
@@ -51,7 +65,7 @@ func install(args []string) error {
 
 	// The OS cryptex, where the System volume's System/Cryptexes/OS points.
 	step("cryptex")
-	im, err = openImage(img(cryptexImage))
+	im, err = imageFor("cryptex")
 	if err != nil {
 		return err
 	}
@@ -62,6 +76,9 @@ func install(args []string) error {
 	}
 
 	step("cache")
+	if err := verifySystemBuild(filepath.Join(*root, "System/Library/CoreServices/SystemVersion.plist")); err != nil {
+		return err
+	}
 	if err := prepareCache(filepath.Join(*root, "private/preboot/Cryptexes/OS/System/Library/Caches/com.apple.dyld"),
 		func(done, total int) { fmt.Printf("progress %d %d\n", done, total) }); err != nil {
 		return fmt.Errorf("shared cache: %w", err)
@@ -72,7 +89,18 @@ func install(args []string) error {
 	if err := os.MkdirAll(filepath.Dir(reg), 0o755); err != nil {
 		return err
 	}
-	if err := makeRegistry(img(deviceTree), reg); err != nil {
+	var regErr error
+	if archive == nil {
+		regErr = makeRegistry(memberPath("deviceTree"), reg)
+	} else {
+		tree, e := archive.tree()
+		if e != nil {
+			return e
+		}
+		regErr = registryBytes(tree, reg)
+	}
+	if regErr != nil {
+		err := regErr
 		return fmt.Errorf("registry: %w", err)
 	}
 
@@ -87,10 +115,10 @@ func install(args []string) error {
 			return err
 		}
 	}
-	if !*keep {
-		for _, name := range []string{systemImage, cryptexImage} {
-			os.Remove(img(name))
-			os.Remove(img(name) + ".key")
+	if archive == nil && !*keep {
+		for _, name := range []string{"system", "cryptex"} {
+			os.Remove(memberPath(name))
+			os.Remove(memberPath(name) + ".key")
 		}
 	}
 	step("done")

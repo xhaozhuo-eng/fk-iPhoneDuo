@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "gpu.h"
+#include "device_profile.generated.h"
 #include "hostlink.h"
 #include "iosurface.h"
 #include "ipc.h"
@@ -60,7 +61,7 @@ constexpr int32_t kIOReturnNoSpace = static_cast<int32_t>(0xe00002db);
 constexpr uint32_t kWrappedKeyMagic = 0x574b4449;  // 'IDKW': AppleKeyStore wrapped keys
 
 // The built-in panel the framebuffer service reports (iPhone14,7).
-constexpr uint32_t kPanelWidth = 1170, kPanelHeight = 2532, kPanelPpi = 460;
+constexpr uint32_t kPanelWidth = profile::kPanelWidth, kPanelHeight = profile::kPanelHeight, kPanelPpi = profile::kPanelPpi;
 bool g_panel_on = true;  // as iBoot leaves it, showing the logo
 
 // ---- values (OSObject trees) ---------------------------------------------------------------
@@ -1167,7 +1168,7 @@ void touch_from_host(HidService& d, uint32_t finger, uint32_t phase, float x, fl
   // A contact that begins at the rim of the sensor is a finger coming in over the edge
   // of the glass; the sensor says so, and edge swipes (Home, Control Center, back) are
   // only recognized for touches that began that way. 2 mm of the panel count as the rim.
-  constexpr float kRimX = 2.0f / 25.4f * kPanelPpi / kPanelWidth, kRimY = 2.0f / 25.4f * kPanelPpi / kPanelHeight;
+  constexpr float kRimX = profile::kTouchInsetMm / 25.4f * kPanelPpi / kPanelWidth, kRimY = profile::kTouchInsetMm / 25.4f * kPanelPpi / kPanelHeight;
   if (phase == 0 && (f.x < kRimX || f.x > 1 - kRimX || f.y < kRimY || f.y > 1 - kRimY)) change |= kFromEdgeTip;
   bool any = false;
   for (auto& g : g_fingers) any |= g.down;

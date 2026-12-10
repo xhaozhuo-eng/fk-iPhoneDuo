@@ -34,16 +34,20 @@ final class FirmwareDownload {
     private static final String TAG = "iDroid";
 
     /** The firmware iDroid runs (README): one build, for one phone. */
-    static final String VERSION = "27.2.1", BUILD = "24B156", DEVICE = "iPhone14,7", DEVICE_NAME = "iPhone 14";
-    static final String URL_IPSW = "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/"
-            + "iPhone14,7_27.2.1_24B156_Restore.ipsw";
-    private static final long IPSW_SIZE = 11435790353L;
-    /** The members, with their sizes in the archive (a check, and the total before the archive is read). */
-    static final String SYSTEM = "141-10327-223.dmg.aea", CRYPTEX = "141-09773-235.dmg.aea",
-            DEVICE_TREE = "Firmware/all_flash/DeviceTree.d27ap.im4p";
-    private static final String[] MEMBERS = {DEVICE_TREE, CRYPTEX, SYSTEM};
-    private static final long[] SIZES = {51588L, 2415919104L, 8388608000L};
-    static final long TOTAL = SIZES[0] + SIZES[1] + SIZES[2];
+    static String VERSION, BUILD, DEVICE, DEVICE_NAME, URL_IPSW;
+    private static long IPSW_SIZE;
+    private static String[] MEMBERS;
+    private static long[] SIZES;
+    static long TOTAL;
+    static DeviceProfile profile;
+
+    static synchronized void configure(Context context) {
+        if (profile != null) return;
+        profile = DeviceProfile.load(context);
+        VERSION = profile.version; BUILD = profile.build; DEVICE = profile.product; DEVICE_NAME = profile.deviceName;
+        URL_IPSW = profile.ipswUrl; IPSW_SIZE = profile.archiveSize;
+        MEMBERS = profile.members; SIZES = profile.sizes; TOTAL = SIZES[0] + SIZES[1] + SIZES[2];
+    }
 
     enum Phase { IDLE, CONNECTING, DOWNLOADING, WAITING, VERIFYING, PAUSED, DONE, FAILED }
 
@@ -66,6 +70,7 @@ final class FirmwareDownload {
 
     FirmwareDownload(Context c) {
         context = c.getApplicationContext();
+        configure(context);
     }
 
     static File dir(Context c) {

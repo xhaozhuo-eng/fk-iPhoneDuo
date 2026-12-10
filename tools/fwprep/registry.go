@@ -200,12 +200,12 @@ var fills = map[string][]byte{
 	"regulatory-model-number": []byte("A2649\x00"),
 	"config-number":           make([]byte, 16),
 	"unique-chip-id":          u64(0x001A2B3C4D5E6F70),
-	"chip-id":                 u32(0x8110),
-	"board-id":                u32(0x0E),
-	"mac-address-wifi0":       {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01},
-	"mac-address-bluetooth0":  {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x02},
-	"mac-address-ethernet0":   {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x03},
-	"local-mac-address":       {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01},
+
+	"board-id":               u32(0x0E),
+	"mac-address-wifi0":      {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01},
+	"mac-address-bluetooth0": {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x02},
+	"mac-address-ethernet0":  {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x03},
+	"local-mac-address":      {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01},
 }
 
 // Properties XNU adds to device tree nodes at boot.
@@ -303,6 +303,7 @@ func volumeUUID(bsd string) string {
 }
 
 func buildRegistry(dt *dtNode) *regNode {
+	fills["chip-id"] = profileChipID()
 	id := &ids{0x100000100}
 	tree := dtToNodes(dt, id)
 	// Only services the kernel implements (or that are harmless when present) are published:
@@ -436,24 +437,35 @@ func buildRegistry(dt *dtNode) *regNode {
 	drop(tree, "baseband")
 	// Display: the framebuffer service sits on the DeviceTree's display pipe (disp0), where
 	// IOMobileFramebuffer.framework looks for device_type and the panel properties.
-	if disp0 := find(tree, "disp0"); disp0 != nil {
-		disp0.children = append(disp0.children, &regNode{name: "disp0", class: "IOMobileFramebufferShim",
-			chain: append([]string{"IOMobileFramebufferShim", "IOMobileFramebuffer"}, base...), planes: 1, id: id.take(),
-			props: vDict{{"IOClass", vStr("IOMobileFramebufferShim")}, {"IOProviderClass", vStr("AppleARMIODevice")},
-				{"IOUserClientClass", vStr("IOMobileFramebufferUserClient")}, {"IOMFBDisplayExternal", vBool(false)}}})
+	for _, service := range activeProfile.Display.Services {
+		if disp0 := find(tree, service.DeviceTreeNode); disp0 != nil && service.Class == "IOMobileFramebufferShim" {
+			disp0.children = append(disp0.children, &regNode{name: service.DeviceTreeNode, class: service.Class,
+				chain: append([]string{"IOMobileFramebufferShim", "IOMobileFramebuffer"}, base...), planes: 1, id: id.take(),
+				props: vDict{{"IOClass", vStr("IOMobileFramebufferShim")}, {"IOProviderClass", vStr("AppleARMIODevice")},
+					{"IOUserClientClass", vStr("IOMobileFramebufferUserClient")}, {"IOMFBDisplayExternal", vBool(false)}}})
+		}
 	}
-	platform := &regNode{name: "D27AP", class: "AppleARMPE",
+	compatible := strings.Join(activeProfile.Identity.Compatible, "\x00") + "\x00"
+	platform := &regNode{name: activeProfile.Identity.Board, class: "AppleARMPE",
 		chain: []string{"AppleARMPE", "IOPlatformExpert", "IOService", "IORegistryEntry", "OSObject"}, planes: 1, id: id.take(),
 		props: vDict{{"IOPlatformSerialNumber", vStr("F2LXJ0NN0D27")},
 			{"IOPlatformUUID", vStr("6B0E3C9A-1D27-4F2A-9C11-D27A00000001")},
-			{"model", vData("iPhone14,7\x00")}, {"compatible", vData("D27AP\x00iPhone14,7\x00AppleARM\x00")},
+			{"model", vData(*activeProfile.Identity.RegistryModel + "\x00")}, {"compatible", vData(compatible)},
 			{"IOPolledInterface", vStr("")}},
 		children: services}
 	return &regNode{name: "Root", class: "IORegistryEntry", chain: []string{"IORegistryEntry", "OSObject"}, planes: 3,
-		id: 0x100000100 - 1, props: vDict{{"IOKitBuildVersion", vStr("Darwin Kernel Version 27.2.0")},
+		id: 0x100000100 - 1, props: vDict{{"IOKitBuildVersion", vStr("Darwin Kernel Version " + activeProfile.OS.KernelRelease)},
 			{"OSKernelCPUType", vU32(0x0100000C)}, {"OSKernelCPUSubtype", vU32(2)},
 			{"IORegistryPlanes", vDict{{"IOService", vStr("IOService")}, {"IODeviceTree", vStr("IODeviceTree")}}}},
 		children: []*regNode{platform, tree}}
+}
+
+func profileChipID() []byte {
+	var n uint32
+	if _, err := fmt.Sscanf(activeProfile.Soc.ChipID, "0x%x", &n); err != nil {
+		return nil
+	}
+	return u32(n)
 }
 
 // ---- OSSerializeBinary ----
@@ -533,6 +545,14 @@ func makeRegistry(devicetree, out string) error {
 	if err != nil {
 		return err
 	}
+	return registryBytes(b, out)
+}
+
+func registryBytes(b []byte, out string) error {
+	if len(activeProfile.Display.Services) == 0 || activeProfile.Identity.RegistryModel == nil || len(activeProfile.Identity.Compatible) == 0 || profileChipID() == nil {
+		return fmt.Errorf("profile %s has incomplete registry", activeProfile.ID)
+	}
+	var err error
 	if len(b) > 0 && b[0] == 0x30 {
 		if b, err = im4pPayload(b); err != nil {
 			return err

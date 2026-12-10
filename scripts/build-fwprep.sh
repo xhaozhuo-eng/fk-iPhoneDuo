@@ -15,7 +15,9 @@ quiet() { grep -v -e "__packed" -e "cdefs.h" -e "^# github.com/blacktop/lzfse-cg
 if [ "${1:-android}" = android ]; then
   SDK="${ANDROID_HOME:-$HOME/dev/env/android-sdk}"
   NDK="${ANDROID_NDK:-$SDK/ndk/29.0.14206865}"
-  CC="$NDK/toolchains/llvm/prebuilt/$(ls "$NDK/toolchains/llvm/prebuilt" | head -1)/bin/aarch64-linux-android29-clang"
+  CC="${CC:-$NDK/toolchains/llvm/prebuilt/$(ls "$NDK/toolchains/llvm/prebuilt" | head -1)/bin/aarch64-linux-android29-clang}"
+  if [ -f "$CC.cmd" ]; then CC="$CC.cmd"; fi
+  if command -v cygpath >/dev/null; then CC=$(cygpath -am "$CC"); fi
   rm -f build/android/fwprep
   (cd tools/fwprep && CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$CC" go build -trimpath -ldflags="-s -w" \
     -o "$ROOT/build/android/fwprep" . 2>&1 | quiet)

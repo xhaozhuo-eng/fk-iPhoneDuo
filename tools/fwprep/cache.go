@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -38,28 +37,6 @@ const (
 	mrsTpidrro       = 0xD53BD060
 	movFromX18       = 0xAA1203E0
 )
-
-type codePatch struct {
-	addr   uint64
-	expect []uint32
-	words  []uint32
-}
-
-func branch(from, to uint64) uint32 { return 0x14000000 | uint32(((to-from)>>2)&0x3FFFFFF) }
-
-// Code patches, by unslid address (a patch already made is left; expect, where given, is
-// what must be there otherwise). New ones go here; `fwprep cache -patch-only` adds them to
-// a prepared cache.
-var codePatches = []codePatch{
-	// QuartzCore: no Metal device exists, so the window server composites in software.
-	// CA::WindowServer::AccelServer::renderer() becomes a jump to Server::sw_renderer()
-	// (the CPU renderer every server carries); render_update/render_surface take whatever
-	// renderer() returns. (Where the GPU's host runs, ikernel undoes this at load:
-	// kernel/loader.cpp.)
-	{0x184301BB4, []uint32{0xD503237F}, []uint32{branch(0x184301BB4, 0x1846713D8)}},
-	// CAMetalContextCreate() waits 30 s for an IOAcceleratorES service: return NULL at once.
-	{0x1846BA540, nil, []uint32{0xD2800000, 0xD65F03C0}},
-}
 
 var le = binary.LittleEndian
 
@@ -139,13 +116,22 @@ func rewriteTpidrro(b []byte, m mapping) int {
 }
 
 func applyCodePatches(b []byte) (int, error) {
+	codePatches, err := patchPlan(activeProfile)
+	if err != nil {
+		return 0, err
+	}
 	done := 0
 	for _, p := range codePatches {
 		for _, m := range plainMappings(b) {
 			if p.addr < m.addr || p.addr >= m.addr+m.size {
 				continue
 			}
-			off := m.foff + p.addr - m.addr
+			size := uint64(len(p.words)) * 4
+			delta := p.addr - m.addr
+			if size > m.size-delta || m.foff > uint64(len(b)) || delta > uint64(len(b))-m.foff || size > uint64(len(b))-m.foff-delta {
+				return done, fmt.Errorf("patch outside mapping")
+			}
+			off := m.foff + delta
 			same := true
 			for i, w := range p.words {
 				same = same && le.Uint32(b[off+uint64(i)*4:]) == w
@@ -170,20 +156,29 @@ func applyCodePatches(b []byte) (int, error) {
 // prepareCache prepares the cache files in dir in place and deletes what the device has no
 // use for (the symbols, the atlas).
 func prepareCache(dir string, progress func(done, total int)) error {
-	all, err := filepath.Glob(filepath.Join(dir, "dyld_shared_cache_arm64e*"))
+	all, err := filepath.Glob(filepath.Join(dir, activeProfile.Firmware.DyldCache.BaseName+"*"))
 	if err != nil {
+		return err
+	}
+	if err := verifyCache(dir); err != nil {
 		return err
 	}
 	sort.Strings(all)
 	var files []string
 	for _, p := range all {
+		name := filepath.Base(p)
+		if name != activeProfile.Firmware.DyldCache.BaseName && !strings.HasPrefix(name, activeProfile.Firmware.DyldCache.BaseName+".") {
+			continue
+		}
 		switch filepath.Ext(p) {
 		case ".atlas", ".symbols", ".map":
 			if err := os.Remove(p); err != nil {
 				return err
 			}
 		default:
-			files = append(files, p)
+			if selectedCacheName(name) {
+				files = append(files, p)
+			}
 		}
 	}
 	// The files are independent of each other: `workers` at once.
@@ -249,8 +244,11 @@ func mapFile(path string, fn func(b []byte) error) error {
 	}
 	defer f.Close()
 	info, err := f.Stat()
-	if err != nil || info.Size() < 0x200 {
+	if err != nil {
 		return err
+	}
+	if info.Size() < 0x200 {
+		return fmt.Errorf("truncated cache: %s", path)
 	}
 	b, err := syscall.Mmap(int(f.Fd()), 0, int(info.Size()), syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
 	if err != nil {
@@ -262,12 +260,15 @@ func mapFile(path string, fn func(b []byte) error) error {
 
 // patchCache makes the code patches alone, in a prepared cache: for a patch added since.
 func patchCache(dir string) error {
-	all, err := filepath.Glob(filepath.Join(dir, "dyld_shared_cache_arm64e*"))
+	if err := verifyCache(dir); err != nil {
+		return err
+	}
+	all, err := filepath.Glob(filepath.Join(dir, activeProfile.Firmware.DyldCache.BaseName+"*"))
 	if err != nil {
 		return err
 	}
 	for _, p := range all {
-		if !cacheFileName.MatchString(filepath.Base(p)) {
+		if !selectedCacheName(filepath.Base(p)) {
 			continue
 		}
 		if err := mapFile(p, func(b []byte) error {
@@ -287,21 +288,21 @@ func patchCache(dir string) error {
 // system has them (APFS: only the blocks the preparation changes take space), for
 // prepareCache to prepare: the main file and its subcaches, not the symbols, the atlas or
 // what other tools leave beside them (ipsw's .a2s).
-var cacheFileName = regexp.MustCompile(`^dyld_shared_cache_arm64e(\.[0-9]+(\.dyld[a-z]+)?)?$`)
 
 func cloneCache(src, dir string) error {
-	all, err := filepath.Glob(filepath.Join(src, "dyld_shared_cache_arm64e*"))
+	prefix := activeProfile.Firmware.DyldCache.Prefix
+	all, err := filepath.Glob(filepath.Join(src, prefix+"*"))
 	if err != nil {
 		return err
 	}
 	if len(all) == 0 {
-		return fmt.Errorf("no dyld_shared_cache_arm64e* in %s", src)
+		return fmt.Errorf("no %s files in %s", prefix, src)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	for _, p := range all {
-		if !cacheFileName.MatchString(filepath.Base(p)) {
+		if !selectedCacheName(filepath.Base(p)) {
 			continue
 		}
 		to := filepath.Join(dir, filepath.Base(p))
@@ -320,15 +321,39 @@ func cacheCmd(args []string) error {
 	fl := flag.NewFlagSet("cache", flag.ExitOnError)
 	from := fl.String("from", "", "the firmware's cache directory, copied into DIR first (DIR is otherwise prepared in place)")
 	patchOnly := fl.Bool("patch-only", false, "only the code patches, in a prepared DIR")
+	version := fl.String("system-version", "", "SystemVersion.plist from this cache\x27s firmware")
 	fl.Parse(args)
 	if fl.NArg() != 1 || (*from != "" && *patchOnly) {
 		usage()
 	}
 	dir := fl.Arg(0)
+	if _, err := patchPlan(activeProfile); err != nil {
+		return err
+	}
+	if *version == "" {
+		start := dir
+		if *from != "" {
+			start = *from
+		}
+		*version = findSystemVersion(start)
+	}
+	if err := verifySystemBuild(*version); err != nil {
+		return err
+	}
 	if *patchOnly {
 		return patchCache(dir)
 	}
 	if *from != "" {
+		if err := verifyCache(*from); err != nil {
+			return err
+		}
+		a, err := os.Stat(*from)
+		if err != nil {
+			return err
+		}
+		if b, err := os.Stat(dir); err == nil && os.SameFile(a, b) {
+			return fmt.Errorf("source and destination cache directories must differ")
+		}
 		if err := cloneCache(*from, dir); err != nil {
 			return err
 		}

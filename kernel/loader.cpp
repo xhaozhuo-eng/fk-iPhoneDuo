@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "darwin.h"
+#include "device_profile.generated.h"
 #include "gpu.h"
 #include "log.h"
 #include "path.h"
@@ -64,8 +65,8 @@ T rd(const uint8_t* p) {
 }
 
 bool is_cache_file(const char* name) {
-  static const char kPrefix[] = "dyld_shared_cache_arm64e";
-  if (strncmp(name, kPrefix, sizeof kPrefix - 1) != 0) return false;
+  constexpr auto& kPrefix = profile::kDscBaseName;
+  if (strncmp(name, kPrefix, sizeof kPrefix - 1) != 0 || (name[sizeof kPrefix - 1] && name[sizeof kPrefix - 1] != '.')) return false;
   const char* dot = strrchr(name, '.');
   if (!dot) return true;
   return strcmp(dot, ".atlas") != 0 && strcmp(dot, ".symbols") != 0 &&
@@ -171,9 +172,9 @@ void make_dynamic_region(const char* guest_dir) {
   uint32_t cache_off = 256;
   memcpy(p + 36, &cache_off, 4);
   strcpy(reinterpret_cast<char*>(p + cache_off),
-         "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e");
+         profile::kDscRelativePath);
   mprotect(p, len, PROT_READ);
-  register_file(g_cache.dev, g_cache.ino, "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e");
+  register_file(g_cache.dev, g_cache.ino, profile::kDscRelativePath);
   (void)guest_dir;
 }
 
@@ -183,12 +184,9 @@ void make_dynamic_region(const char* guest_dir) {
 // process's copy of the pages. A word that is neither the patch's nor the original's is
 // another cache: left alone.
 void restore_metal_compositor() {
-  struct Word { uint64_t addr; uint32_t patched, original; };
-  static const Word kWords[] = {
-      {0x184301BB4, 0x140DBE09, 0xD503237F},  // AccelServer::renderer: b sw_renderer / pacibsp
-      {0x1846BA540, 0xD2800000, 0xD503237F},  // CAMetalContextCreate: mov x0, #0 / pacibsp
-      {0x1846BA544, 0xD65F03C0, 0xA9BE4FF4},  //   ret / stp x20, x19, [sp, #-0x20]!
-  };
+  if (!profile::kHasQuartzCorePatch) return;
+  using profile::Word;
+  using profile::kWords;
   for (const Word& w : kWords) {
     auto* p = reinterpret_cast<uint32_t*>(w.addr);
     if (!vm::range_in_guest(w.addr, 4) || (*p != w.patched && *p != w.original)) {
@@ -440,12 +438,14 @@ void map_shared_cache(const char* guest_dir) {
   if (path::resolve(guest_dir, true, host) != 0) fatal("cache dir %s", guest_dir);
   DIR* d = opendir(host);
   if (!d) fatal("cache dir %s: %s", host, strerror(errno));
+  if (!profile::kHasPanel || !profile::kHasQuartzCorePatch) fatal("incomplete device profile: %s", profile::kId);
+  ILOG(kLoad, "profile %s %s", profile::kId, profile::kSha256);
   char main_path[path::kMax];
-  snprintf(main_path, sizeof main_path, "%s/dyld_shared_cache_arm64e", host);
+  snprintf(main_path, sizeof main_path, "%s/%s", host, profile::kDscBaseName);
   map_cache_file(main_path, true);
   if (!g_cache.base) fatal("no shared cache at %s", main_path);
   while (dirent* e = readdir(d)) {
-    if (!is_cache_file(e->d_name) || strcmp(e->d_name, "dyld_shared_cache_arm64e") == 0) continue;
+    if (!is_cache_file(e->d_name) || strcmp(e->d_name, profile::kDscBaseName) == 0) continue;
     char p[path::kMax];
     snprintf(p, sizeof p, "%s/%s", host, e->d_name);
     map_cache_file(p, false);
@@ -499,7 +499,7 @@ void reset_and_map_shared_cache(const char* guest_dir) {
     vm::reset_keeping(g_ro_ranges, g_nro_ranges);
     g_nknown = 0;
     register_file(g_cache.dev, g_cache.ino,
-                  "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e");
+                  profile::kDscRelativePath);
     for (int f = 0; f < g_nwr_files; ++f) {
       int fd = open(g_wr_files[f], O_RDONLY | O_CLOEXEC);
       if (fd < 0) fatal("open %s: %s", g_wr_files[f], strerror(errno));

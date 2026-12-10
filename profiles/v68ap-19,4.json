@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "v68ap-19,4",
+  "identity": {"product": "iPhone19,4", "deviceName": "iPhone Duo", "board": "V68AP", "model": null, "registryModel": null, "targetType": null, "compatible": null},
+  "firmware": {
+    "productVersion": "27.2.1", "build": "24B91034",
+    "ipswUrl": "https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw",
+    "ipswFileName": "iPhone19,4_27.2.1_24B91034_Restore.ipsw", "archiveSizeBytes": 13445557143,
+    "members": {
+      "system": {"path": "141-28898-100.dmg.aea", "sizeBytes": 9529458688},
+      "cryptex": {"path": "141-28400-104.dmg.aea", "sizeBytes": 2415919104},
+      "deviceTree": {"path": "Firmware/all_flash/DeviceTree.v68ap.im4p", "sizeBytes": 74466, "uncompressedBytes": 74522},
+      "appCryptex": {"path": "141-28395-112.dmg", "sizeBytes": 8957299, "uncompressedBytes": 16777216},
+      "recoveryOS": {"path": "141-28683-110.dmg.aea", "sizeBytes": 260046848, "uncompressedBytes": 260046848},
+      "auxiliary": {"path": "141-27521-110.dmg.aea", "sizeBytes": 553648128, "uncompressedBytes": 553648128},
+      "exclaveCore": {"path": "Firmware/image4/exclavecore_bundle.v68.RELEASE.im4p", "sizeBytes": 12374474, "uncompressedBytes": 33521898},
+      "buildManifest": {"path": "BuildManifest.plist", "sizeBytes": 41976, "uncompressedBytes": 879262},
+      "restoreManifest": {"path": "Restore.plist", "sizeBytes": 441, "uncompressedBytes": 1095},
+      "kernelCache": {"path": "kernelcache.release.v6x-pandia", "sizeBytes": 23995868, "uncompressedBytes": 24016072}
+    },
+    "dyldCache": {"prefix": "dyld_shared_cache_arm64e_x1", "baseName": "dyld_shared_cache_arm64e_x1", "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e_x1"},
+    "patchSets": []
+  },
+  "soc": {"chipId": "0x8160", "cpuType": "T8160"},
+  "os": {"kernelRelease": null, "kernelBuild": null, "kernelDate": null, "releaseArch": null, "osVersion": "24B91034"},
+  "display": {"panels": [], "primaryPanel": null, "initialMode": null, "services": []},
+  "fieldStatus": {"identity.model": "unknown", "soc.chipId": "confirmed-by-Restore.plist-CPID", "display": "unknown", "firmware.patchSets": "unknown; fail-closed"}
+}

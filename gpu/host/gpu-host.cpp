@@ -85,6 +85,7 @@
 #include "gpu_link.h"
 
 #include "display_out.hpp"
+#include "../../kernel/device_profile.generated.h"
 
 // SIGUSR2: every thread's frames (module + offset), for a call that never comes back from the
 // library or the driver. Each thread writes its own, one at a time.
@@ -2676,7 +2677,7 @@ class Host {
 int main(int argc, char** argv) {
   int arg = 1;
   const char* relay = nullptr;
-  uint32_t mode_width = 1170, mode_height = 2532;
+  uint32_t mode_width = idroid::profile::kModeWidth, mode_height = idroid::profile::kModeHeight;
   uint64_t surface_ram_mib = 1024;
   for (; arg < argc && argv[arg][0] == '-'; arg++) {
     if (!strcmp(argv[arg], "-v")) {

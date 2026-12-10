@@ -25,27 +25,37 @@ import (
 )
 
 func main() {
-	if len(os.Args) < 2 {
+	args := os.Args[1:]
+	if len(args) >= 2 && args[0] == "--profile" {
+		profilePath = args[1]
+		args = args[2:]
+	}
+	if len(args) < 1 {
 		usage()
 	}
 	var err error
-	switch os.Args[1] {
+	activeProfile, err = loadProfile(profilePath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fwprep:", err)
+		os.Exit(2)
+	}
+	switch args[0] {
 	case "install":
-		err = install(os.Args[2:])
+		err = install(args[1:])
 	case "ls":
-		err = ls(os.Args[2:])
+		err = ls(args[1:])
 	case "extract":
-		err = extractCmd(os.Args[2:])
+		err = extractCmd(args[1:])
 	case "cache":
-		err = cacheCmd(os.Args[2:])
+		err = cacheCmd(args[1:])
 	case "registry":
-		err = registryCmd(os.Args[2:])
+		err = registryCmd(args[1:])
 	case "data":
-		err = dataCmd(os.Args[2:])
+		err = dataCmd(args[1:])
 	case "decrypt":
-		err = decryptCmd(os.Args[2:])
+		err = decryptCmd(args[1:])
 	case "job":
-		err = jobCmd(os.Args[2:])
+		err = jobCmd(args[1:])
 	default:
 		usage()
 	}
@@ -57,11 +67,12 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, `usage: fwprep install -firmware DIR -root DIR -ikernel PATH
+	fmt.Fprintln(os.Stderr, `usage: fwprep [--profile ID|JSON] COMMAND
+       fwprep install (-firmware DIR | -ipsw PATH) -root DIR -ikernel PATH
        fwprep ls IMAGE [PATH]
        fwprep extract IMAGE DEST [PATH]
        fwprep decrypt IMAGE.aea OUT
-       fwprep cache [-from SRC | -patch-only] DIR
+       fwprep cache [-from SRC | -patch-only] [-system-version PLIST] DIR
        fwprep registry DEVICETREE OUT.bin
        fwprep data -root DIR -ikernel PATH [-lockscreen]
        fwprep job -root DIR`)

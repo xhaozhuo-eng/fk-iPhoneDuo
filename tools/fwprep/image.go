@@ -42,19 +42,27 @@ func openImage(path string) (*image, error) {
 		f.Close()
 		return nil, err
 	}
-	img := &image{path: path, file: f, source: f, size: info.Size()}
+	img, err := openImageReader(f, info.Size(), path, path+".key")
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	img.file = f
+	return img, nil
+}
+
+func openImageReader(f io.ReaderAt, size int64, path, keyFile string) (*image, error) {
+	img := &image{path: path, source: f, size: size}
 	magic := make([]byte, 4)
 	if _, err := f.ReadAt(magic, 0); err == nil && string(magic) == "AEA1" {
-		key, err := archiveKey(f, img.size, path+".key")
+		key, err := archiveKey(f, img.size, keyFile)
 		if err != nil {
-			f.Close()
 			return nil, err
 		}
 		// A few segments (1 MiB each) for every worker: the one it reads, and the ones
 		// beside it that small files and the metadata share.
 		r, err := aea.NewReader(f, img.size, key, (workers*8+32)<<20)
 		if err != nil {
-			f.Close()
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		img.source, img.size = r, r.Size()
@@ -70,7 +78,12 @@ func (img *image) reader() (*apfs.Reader, error) {
 	return r, nil
 }
 
-func (img *image) Close() error { return img.file.Close() }
+func (img *image) Close() error {
+	if img.file != nil {
+		return img.file.Close()
+	}
+	return nil
+}
 
 // archiveKey is the symmetric key of an AEA archive: unwrapped with the private key that
 // Apple's key server publishes at the URL in the archive's metadata. The private key (a
@@ -95,7 +108,9 @@ func archiveKey(f io.ReaderAt, size int64, keyFile string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		os.WriteFile(keyFile, pem, 0o600) // a cache: without it, the next try fetches again
+		if keyFile != "" {
+			os.WriteFile(keyFile, pem, 0o600)
+		} // a cache: without it, the next try fetches again
 		return key, nil
 	}
 	return nil, fmt.Errorf("no private key for the archive")
@@ -421,4 +436,14 @@ func copyFile(from, to string) error {
 		return err
 	}
 	return os.Chmod(to, info.Mode().Perm())
+}
+
+func (a *localArchive) image(role string) (*image, error) {
+	m := a.members[role]
+	off, err := m.DataOffset()
+	if err != nil {
+		return nil, err
+	}
+	size := int64(m.UncompressedSize64)
+	return openImageReader(io.NewSectionReader(a.source, off, size), size, m.Name, "")
 }

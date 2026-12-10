@@ -1,0 +1,206 @@
+{
+  "d27ap-14,7": {
+    "display": {
+      "initialMode": {
+        "heightPx": 2532,
+        "widthPx": 1170
+      },
+      "panels": [
+        {
+          "deviceTreeNode": "disp0",
+          "heightPx": 2532,
+          "id": "primary",
+          "ppi": 460,
+          "touchInsetMm": 2,
+          "widthPx": 1170
+        }
+      ],
+      "primaryPanel": "primary",
+      "services": [
+        {
+          "class": "IOMobileFramebufferShim",
+          "deviceTreeNode": "disp0"
+        }
+      ]
+    },
+    "firmware": {
+      "archiveSizeBytes": 11435790353,
+      "build": "24B156",
+      "dyldCache": {
+        "baseName": "dyld_shared_cache_arm64e",
+        "prefix": "dyld_shared_cache_arm64e",
+        "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e"
+      },
+      "ipswFileName": "iPhone14,7_27.2.1_24B156_Restore.ipsw",
+      "ipswUrl": "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/iPhone14,7_27.2.1_24B156_Restore.ipsw",
+      "members": {
+        "cryptex": {
+          "path": "141-09773-235.dmg.aea",
+          "sizeBytes": 2415919104
+        },
+        "deviceTree": {
+          "path": "Firmware/all_flash/DeviceTree.d27ap.im4p",
+          "sizeBytes": 51588
+        },
+        "system": {
+          "path": "141-10327-223.dmg.aea",
+          "sizeBytes": 8388608000
+        }
+      },
+      "patchSets": [
+        {
+          "build": "24B156",
+          "image": "QuartzCore",
+          "patches": [
+            {
+              "expected": [
+                "0xD503237F"
+              ],
+              "offset": "0x184301BB4",
+              "replacement": [
+                "0x140DBE09"
+              ]
+            },
+            {
+              "expected": [
+                "0xD503237F",
+                "0xA9BE4FF4"
+              ],
+              "offset": "0x1846BA540",
+              "replacement": [
+                "0xD2800000",
+                "0xD65F03C0"
+              ]
+            }
+          ]
+        }
+      ],
+      "productVersion": "27.2.1"
+    },
+    "id": "d27ap-14,7",
+    "identity": {
+      "board": "D27AP",
+      "compatible": [
+        "D27AP",
+        "iPhone14,7",
+        "AppleARM"
+      ],
+      "deviceName": "iPhone 14",
+      "model": "D27AP",
+      "product": "iPhone14,7",
+      "registryModel": "iPhone14,7",
+      "targetType": "D27"
+    },
+    "os": {
+      "kernelBuild": "xnu-13432.42.3~28",
+      "kernelDate": "Tue Oct 13 21:26:30 PDT 2026",
+      "kernelRelease": "27.2.0",
+      "osVersion": "24B156",
+      "releaseArch": "RELEASE_ARM64_T8110"
+    },
+    "schemaVersion": 1,
+    "soc": {
+      "chipId": "0x8110",
+      "cpuType": "T8110"
+    }
+  },
+  "v68ap-19,4": {
+    "display": {
+      "initialMode": null,
+      "panels": [],
+      "primaryPanel": null,
+      "services": []
+    },
+    "fieldStatus": {
+      "display": "unknown",
+      "firmware.patchSets": "unknown; fail-closed",
+      "identity.model": "unknown",
+      "soc.chipId": "confirmed-by-Restore.plist-CPID"
+    },
+    "firmware": {
+      "archiveSizeBytes": 13445557143,
+      "build": "24B91034",
+      "dyldCache": {
+        "baseName": "dyld_shared_cache_arm64e_x1",
+        "prefix": "dyld_shared_cache_arm64e_x1",
+        "relativePath": "/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e_x1"
+      },
+      "ipswFileName": "iPhone19,4_27.2.1_24B91034_Restore.ipsw",
+      "ipswUrl": "https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw",
+      "members": {
+        "appCryptex": {
+          "path": "141-28395-112.dmg",
+          "sizeBytes": 8957299,
+          "uncompressedBytes": 16777216
+        },
+        "auxiliary": {
+          "path": "141-27521-110.dmg.aea",
+          "sizeBytes": 553648128,
+          "uncompressedBytes": 553648128
+        },
+        "buildManifest": {
+          "path": "BuildManifest.plist",
+          "sizeBytes": 41976,
+          "uncompressedBytes": 879262
+        },
+        "cryptex": {
+          "path": "141-28400-104.dmg.aea",
+          "sizeBytes": 2415919104
+        },
+        "deviceTree": {
+          "path": "Firmware/all_flash/DeviceTree.v68ap.im4p",
+          "sizeBytes": 74466,
+          "uncompressedBytes": 74522
+        },
+        "exclaveCore": {
+          "path": "Firmware/image4/exclavecore_bundle.v68.RELEASE.im4p",
+          "sizeBytes": 12374474,
+          "uncompressedBytes": 33521898
+        },
+        "kernelCache": {
+          "path": "kernelcache.release.v6x-pandia",
+          "sizeBytes": 23995868,
+          "uncompressedBytes": 24016072
+        },
+        "recoveryOS": {
+          "path": "141-28683-110.dmg.aea",
+          "sizeBytes": 260046848,
+          "uncompressedBytes": 260046848
+        },
+        "restoreManifest": {
+          "path": "Restore.plist",
+          "sizeBytes": 441,
+          "uncompressedBytes": 1095
+        },
+        "system": {
+          "path": "141-28898-100.dmg.aea",
+          "sizeBytes": 9529458688
+        }
+      },
+      "patchSets": [],
+      "productVersion": "27.2.1"
+    },
+    "id": "v68ap-19,4",
+    "identity": {
+      "board": "V68AP",
+      "compatible": null,
+      "deviceName": "iPhone Duo",
+      "model": null,
+      "product": "iPhone19,4",
+      "registryModel": null,
+      "targetType": null
+    },
+    "os": {
+      "kernelBuild": null,
+      "kernelDate": null,
+      "kernelRelease": null,
+      "osVersion": "24B91034",
+      "releaseArch": null
+    },
+    "schemaVersion": 1,
+    "soc": {
+      "chipId": "0x8160",
+      "cpuType": "T8160"
+    }
+  }
+}
