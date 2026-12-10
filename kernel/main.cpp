@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "gpu.h"
+#include "device_profile.generated.h"
 #include "iokit.h"
 #include "hostlink.h"
 #include "commpage.h"
@@ -152,6 +153,8 @@ int main(int argc, char** argv) {
       closedir(d);
     }
   }
+  fprintf(stderr, "ikernel guest profile=%s product=%s board=%s cpu=%s build=%s cache=%s\n",
+          profile::kId, profile::kProduct, profile::kBoard, profile::kCpuType, profile::kBuild, profile::kDscBaseName);
   shm::init();
   const char* panel = getenv("IDROID_FOLD_PANEL");
   iokit::init_panel(panel && !strcmp(panel, "1") ? 1 : panel && !strcmp(panel, "0") ? 0 : -1);

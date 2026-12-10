@@ -201,7 +201,6 @@ var fills = map[string][]byte{
 	"config-number":           make([]byte, 16),
 	"unique-chip-id":          u64(0x001A2B3C4D5E6F70),
 
-	"board-id":               u32(0x0E),
 	"mac-address-wifi0":      {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01},
 	"mac-address-bluetooth0": {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x02},
 	"mac-address-ethernet0":  {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x03},
@@ -304,6 +303,11 @@ func volumeUUID(bsd string) string {
 
 func buildRegistry(dt *dtNode) *regNode {
 	fills["chip-id"] = profileChipID()
+	// The original D27 catalog predates the boardId field.
+	fills["board-id"] = u32(0x0E)
+	if activeProfile.Soc.BoardID != "" {
+		fills["board-id"] = profileIDBytes(activeProfile.Soc.BoardID)
+	}
 	id := &ids{0x100000100}
 	tree := dtToNodes(dt, id)
 	// Only services the kernel implements (or that are harmless when present) are published:
@@ -469,9 +473,11 @@ func buildRegistry(dt *dtNode) *regNode {
 		children: []*regNode{platform, tree}}
 }
 
-func profileChipID() []byte {
+func profileChipID() []byte { return profileIDBytes(activeProfile.Soc.ChipID) }
+
+func profileIDBytes(value string) []byte {
 	var n uint32
-	if _, err := fmt.Sscanf(activeProfile.Soc.ChipID, "0x%x", &n); err != nil {
+	if _, err := fmt.Sscanf(value, "0x%x", &n); err != nil {
 		return nil
 	}
 	return u32(n)

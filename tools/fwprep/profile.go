@@ -52,6 +52,7 @@ type FirmwareProfile struct {
 	} `json:"firmware"`
 	Soc struct {
 		ChipID  string `json:"chipId"`
+		BoardID string `json:"boardId"`
 		CPUType string `json:"cpuType"`
 	} `json:"soc"`
 	OS struct {

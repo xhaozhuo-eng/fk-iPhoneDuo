@@ -218,3 +218,27 @@ func TestLocalArchive(t *testing.T) {
 		})
 	}
 }
+
+func TestV68CatalogSelection(t *testing.T) {
+	p := choose(t, "v68ap-19,4")
+	if p.Identity.Product != "iPhone19,4" || p.Identity.Board != "V68AP" ||
+		p.Soc.ChipID != "0x8160" || p.Soc.BoardID != "0x0E" || p.Firmware.Build != "24B91034" ||
+		p.Firmware.Members["deviceTree"].Path != "Firmware/all_flash/DeviceTree.v68ap.im4p" {
+		t.Fatalf("unexpected V68 identity or restore member: %+v", p)
+	}
+	if p.Display.PrimaryPanel != "cover" || len(p.Display.Panels) != 2 {
+		t.Fatalf("unexpected V68 panel list: %+v", p.Display)
+	}
+	for i, want := range []struct {
+		id, node           string
+		width, height, ppi int
+	}{
+		{"cover", "disp0", 1398, 2034, 460}, {"inner", "dispsec", 1878, 2670, 430},
+	} {
+		got := p.Display.Panels[i]
+		if got.ID != want.id || got.DeviceTreeNode != want.node || got.WidthPx != want.width ||
+			got.HeightPx != want.height || got.PPI != want.ppi {
+			t.Errorf("panel %d = %+v, want %+v", i, got, want)
+		}
+	}
+}
