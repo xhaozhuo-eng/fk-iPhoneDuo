@@ -2282,10 +2282,10 @@ index 25aa5744c6e51625255388ffc275e887c384a6bc..6421aaa3417b18763fad31ecb5109631
  #[cfg(target_os = "macos")]
 diff --git a/crates/reims-vgpu-window/src/native/android.rs b/crates/reims-vgpu-window/src/native/android.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..6f7df92b5f0003349e333bb62569528f704147f5
+index 0000000000000000000000000000000000000000..7611380849ae9edf9a354a8da82e7a09e5c7734a
 --- /dev/null
 +++ b/crates/reims-vgpu-window/src/native/android.rs
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,360 @@
 +//! The window on Android: the host's own `ANativeWindow`, which a display is drawn into through
 +//! a Vulkan swapchain over it.
 +//!
@@ -2566,7 +2566,7 @@ index 0000000000000000000000000000000000000000..6f7df92b5f0003349e333bb62569528f
 +/// The render thread's body: draws into `native` until the window's end, then lets its
 +/// presenter go, and with it the swapchain and the surface, and only then its reference to
 +/// `native`, so the surface always goes before the window under it.
-+fn run(window: &Window, native: NativeWindow) {
++fn run(window: &Window, mut native: NativeWindow) {
 +    let surface = window.surface();
 +    let mut presenting = Presenting::new(window.port());
 +    let mut retry = false;
@@ -2577,6 +2577,12 @@ index 0000000000000000000000000000000000000000..6f7df92b5f0003349e333bb62569528f
 +        let Some(_step) = exit_gate::step() else {
 +            exit_gate::stay()
 +        };
++        // Fold transitions replace the producer surface between draws. Drop the old
++        // presenter before releasing the native window that backed its swapchain.
++        if let Some(next) = GIVEN.lock().window.take() {
++            presenting = Presenting::new(window.port());
++            native = next;
++        }
 +        if presenting.needs_presenter() {
 +            // The sink is copied out of the window's lock: none is held while it answers.
 +            let Some(sink) = window.sink() else {

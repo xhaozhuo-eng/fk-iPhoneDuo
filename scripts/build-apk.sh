@@ -57,13 +57,14 @@ if [ -f "$PANEL_CC.cmd" ]; then PANEL_CC="$PANEL_CC.cmd"; fi
 # host, its library and the library's compile helper, programs named as libraries like
 # ikernel, without their debug information; and iOS's side, the Metal bundle, as assets
 # the app puts into the root (app/src/.../Gpu.java).
-if [ -f build/gpu/host/bin/gpu-host ] && [ -d build/gpu/bundle/reims-graphics.bundle ]; then
+gpu_build="${IDROID_NATIVE_BUILD:-build}/gpu"
+if [ -f "$gpu_build"/host/bin/gpu-host ] && [ -d "$gpu_build"/bundle/reims-graphics.bundle ]; then
   STRIP="$(dirname "$PANEL_CC")/llvm-strip"
-  "$STRIP" -o "$O/lib/arm64-v8a/libgpuhost.so" build/gpu/host/bin/gpu-host
-  "$STRIP" -o "$O/lib/arm64-v8a/libreims_vgpu.so" build/gpu/host/lib/libreims_vgpu.so
-  "$STRIP" -o "$O/lib/arm64-v8a/libreims_vgpu_compile.so" build/gpu/host/bin/reims-vgpu-compile
+  "$STRIP" -o "$O/lib/arm64-v8a/libgpuhost.so" "$gpu_build"/host/bin/gpu-host
+  "$STRIP" -o "$O/lib/arm64-v8a/libreims_vgpu.so" "$gpu_build"/host/lib/libreims_vgpu.so
+  "$STRIP" -o "$O/lib/arm64-v8a/libreims_vgpu_compile.so" "$gpu_build"/host/bin/reims-vgpu-compile
   mkdir -p "$O/assets/gpu"
-  cp -R build/gpu/bundle/reims-graphics.bundle "$O/assets/gpu/"
+  cp -R "$gpu_build"/bundle/reims-graphics.bundle "$O/assets/gpu/"
   (cd "$O" && jar uf base.apk lib/arm64-v8a/libgpuhost.so lib/arm64-v8a/libreims_vgpu.so \
     lib/arm64-v8a/libreims_vgpu_compile.so assets/gpu)
 else

@@ -32,6 +32,7 @@
 #include <thread>
 
 #include "display_link.h"
+#include "fold_panel.h"
 
 class DisplayOut {
  public:
@@ -40,26 +41,18 @@ class DisplayOut {
 
   bool start(uint32_t width, uint32_t height, const std::string& relay) {
     width_ = width, height_ = height, relay_ = relay;
-    const uint64_t usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY;
-    media_status_t r = AImageReader_newWithUsage(static_cast<int32_t>(width), static_cast<int32_t>(height),
-                                                 AIMAGE_FORMAT_RGBA_8888, usage, kImages, &reader_);
-    if (r != AMEDIA_OK || !reader_) {
-      say_("the display: no image reader (%d)", r);
-      return false;
-    }
-    AImageReader_ImageListener listener = {this, [](void* ctx, AImageReader*) {
-                                             static_cast<DisplayOut*>(ctx)->image_available();
-                                           }};
-    AImageReader_setImageListener(reader_, &listener);
-    if (AImageReader_getWindow(reader_, &window_) != AMEDIA_OK || !window_) {
-      say_("the display: the image reader has no window");
-      return false;
-    }
+    if (!make_reader(width, height, reader_, window_)) return false;
+    readers_[{width,height}] = {reader_,window_};
     std::thread([this] { link_loop(); }).detach();
     return true;
   }
 
-  ANativeWindow* window() const { return window_; }
+  void configure_window(RvgWindowConfig& config) {
+    std::lock_guard<std::mutex> hold(lock_);
+    config.mode_width = static_cast<uint16_t>(width_);
+    config.mode_height = static_cast<uint16_t>(height_);
+    rvg_android_set_native_window(window_);
+  }
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
 
@@ -94,21 +87,61 @@ class DisplayOut {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   }
 
+  bool make_reader(uint32_t width, uint32_t height, AImageReader*& reader, ANativeWindow*& window) {
+    const uint64_t usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY;
+    media_status_t r = AImageReader_newWithUsage(static_cast<int32_t>(width), static_cast<int32_t>(height),
+                                                 AIMAGE_FORMAT_RGBA_8888, usage, kImages, &reader);
+    if (r != AMEDIA_OK || !reader) {
+      say_("the display: no image reader (%d)", r);
+      return false;
+    }
+    AImageReader_ImageListener listener = {this, [](void* ctx, AImageReader* source) {
+                                             static_cast<DisplayOut*>(ctx)->image_available(source);
+                                           }};
+    AImageReader_setImageListener(reader, &listener);
+    if (AImageReader_getWindow(reader, &window) != AMEDIA_OK || !window) {
+      AImageReader_delete(reader);
+      say_("the display: the image reader has no window");
+      return false;
+    }
+    return true;
+  }
+
+  // Three possible geometries: startup, cover and inner. Keep the readers alive
+  // while Vulkan and the app retire buffers from an earlier mode.
+  void select_panel(uint32_t panel) {
+    FoldMetrics next = fold_metrics(panel);
+    if (width_ == next.width && height_ == next.height) return;
+    auto& pair = readers_[{next.width, next.height}];
+    if (!pair.second && !make_reader(next.width, next.height, pair.first, pair.second)) return;
+    reader_ = pair.first;
+    window_ = pair.second;
+    width_ = next.width;
+    height_ = next.height;
+    rvg_android_set_native_window(window_);
+    sent_.clear();
+  }
+
   // The reader's thread: a frame the library presented.
-  void image_available() {
+  void image_available(AImageReader* source) {
     std::lock_guard<std::mutex> hold(lock_);
     AImage* image = nullptr;
     int fence = -1;
-    media_status_t r = AImageReader_acquireNextImageAsync(reader_, &image, &fence);
+    media_status_t r = AImageReader_acquireNextImageAsync(source, &image, &fence);
     if (r == AMEDIA_IMGREADER_MAX_IMAGES_ACQUIRED && !held_.empty()) {
       // The app holds every image: the oldest goes back, whatever shows it.
       AImage_delete(held_.begin()->second);
       held_.erase(held_.begin());
       ++forced_;
-      r = AImageReader_acquireNextImageAsync(reader_, &image, &fence);
+      r = AImageReader_acquireNextImageAsync(source, &image, &fence);
     }
     if (r != AMEDIA_OK || !image) {
       if (++failures_ <= 5) say_("the display: no image of a presented frame (%d)", r);
+      return;
+    }
+    if (source != reader_) {
+      if (fence >= 0) close(fence);
+      AImage_delete(image);
       return;
     }
     ++drawn_;
@@ -211,7 +244,10 @@ class DisplayOut {
         while (n < 0 && errno == EINTR);
         if (n != static_cast<ssize_t>(sizeof p)) break;
         std::lock_guard<std::mutex> hold(lock_);
-        if (p.magic == kDisplayReleased) {
+        if (p.magic == kDisplayFold) {
+          const uint32_t words[] = {p.a, p.b, p.c, p.d};
+          if (fold_valid(words)) select_panel(p.b);
+        } else if (p.magic == kDisplayReleased) {
           auto it = held_.find(p.a);
           if (it != held_.end()) {
             AImage_delete(it->second);
@@ -251,6 +287,7 @@ class DisplayOut {
   AImageReader* reader_ = nullptr;
   ANativeWindow* window_ = nullptr;
 
+  std::map<std::pair<uint32_t,uint32_t>,std::pair<AImageReader*,ANativeWindow*>> readers_;
   std::mutex lock_;  // all below
   std::condition_variable drawn_changed_;
   uint64_t drawn_ = 0;  // images the library queued

@@ -354,9 +354,7 @@ class Host {
     RvgWindowConfig window = {};
     window.struct_size = sizeof window;
     if (display) {
-      window.mode_width = static_cast<uint16_t>(display->width());
-      window.mode_height = static_cast<uint16_t>(display->height());
-      rvg_android_set_native_window(display->window());
+      display->configure_window(window);
       config.window = &window;
     }
     if (ram_size_) config.memory_map = &ram_map;
