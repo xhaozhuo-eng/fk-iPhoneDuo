@@ -14,6 +14,13 @@ __asm__(".text\n.align 2\n_pac_fixture:\n"
         "eor x30, x30, #4\n"
         "1: mov w0, #37\n"
         ".long 0x5520009f\n");  // retabsppc, 16 bytes back
+// The native signature has no signing-site modifier. The current PC-bound
+// software verifier must reject it, even when the return address is intact.
+extern int mixed_fixture(void);
+__asm__(".text\n.align 2\n_mixed_fixture:\n"
+        "pacibsp\n"
+        "mov w0, #37\n"
+        ".long 0x5520005f\n"); // retabsppc referencing the pacibsp site
 static PacKeys keys;
 static volatile sig_atomic_t traps;
 static void fault(int sig, siginfo_t* info, void* ctx) {
@@ -37,5 +44,9 @@ int main(void) {
     assert(child >= 0);
     if (!child) { pac_fixture(1); _exit(1); }
     int status;
+    assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 91);
+    child = fork();
+    assert(child >= 0);
+    if (!child) { mixed_fixture(); _exit(1); }
     assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 91);
 }

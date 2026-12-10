@@ -310,10 +310,19 @@ ThreadHost* thread_prepare() {
   ss.ss_size = kSize - ThreadHost::kAltStackOffset;
   if (sigaltstack(&ss, nullptr) != 0) fatal("sigaltstack");
   dump_signal_mask(SIG_UNBLOCK);
-  // Apple's code signs pointers; with the address keys off every PAC* leaves the
-  // pointer as it is and every AUT* passes, as the preprocessed cache expects.
-  if (prctl(60 /* PR_PAC_SET_ENABLED_KEYS */, 0xf, 0, 0, 0) != 0)
+  if (!strcmp(profile::kId, "v68ap-19,4")) {
+    // Prepared data pointers are plain and cannot reject tampering.
+    // Never clear instruction keys: PACIBSP and RETAB execute on hardware.
+    constexpr unsigned data_keys = PR_PAC_APDAKEY | PR_PAC_APDBKEY;
+    constexpr unsigned instruction_keys = PR_PAC_APIAKEY | PR_PAC_APIBKEY;
+    if (prctl(PR_PAC_SET_ENABLED_KEYS, data_keys, 0UL, 0UL, 0UL) < 0)
+      fatal("cannot select V68 data PAC keys");
+    const int enabled = prctl(PR_PAC_GET_ENABLED_KEYS, 0UL, 0UL, 0UL, 0UL);
+    if (enabled < 0 || (enabled & (data_keys | instruction_keys)) != instruction_keys)
+      fatal("V68 requires both instruction PAC keys enabled and both data keys disabled");
+  } else if (prctl(PR_PAC_SET_ENABLED_KEYS, 0xf, 0, 0, 0) != 0) {
     ILOG(kLoad, "PR_PAC_SET_ENABLED_KEYS failed (no PAuth or kernel < 5.13)");
+  }
   return th;
 }
 
