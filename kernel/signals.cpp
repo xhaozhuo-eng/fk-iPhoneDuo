@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "signals.h"
+#include "pac_lr.h"
+#include "device_profile.generated.h"
+#include <sys/random.h>
 
 #include <cstdint>
 #include <linux/filter.h>
@@ -38,6 +41,7 @@ namespace idroid {
 namespace {
 // Host-TLS mirror of this thread's ThreadHost so idroid_enter_guest_regs can load
 // ThreadHost* into TPIDR_EL0 even when called from a regular host pthread stack.
+PacKeys g_lr_keys{};
 thread_local ThreadHost* g_tls_th = nullptr;
 }  // namespace
 
@@ -613,6 +617,20 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
       return;
     }
     case SIGILL:
+      if (si->si_code > 0 && !strcmp(profile::kId, "v68ap-19,4")) {
+        uint64_t next = pc, lr = uc->uc_mcontext.regs[30];
+        auto result = pac_lr_step(&g_lr_keys, *reinterpret_cast<const uint32_t*>(pc),
+                                  uc->uc_mcontext.sp, &next, &lr);
+        if (result == PAC_HANDLED) {
+          uc->uc_mcontext.regs[30] = lr;
+          uc->uc_mcontext.pc = next;
+          return;
+        }
+        if (result == PAC_INVALID) {
+          crash_report(sig, si, uc, "guest return authentication failed");
+          break;
+        }
+      }
       if (emulate_sysreg(uc)) return;
       crash_report(sig, si, uc, "illegal instruction");
       break;
@@ -666,6 +684,9 @@ void probes_arm() {
 }
 
 void install_signal_handlers() {
+  if (!strcmp(profile::kId, "v68ap-19,4") &&
+      getrandom(&g_lr_keys, sizeof g_lr_keys, 0) != sizeof g_lr_keys)
+    fatal("cannot initialize guest return authentication keys");
   struct sigaction sa{};
   sa.sa_sigaction = reinterpret_cast<void (*)(int, siginfo_t*, void*)>(idroid_signal_entry);
   sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
